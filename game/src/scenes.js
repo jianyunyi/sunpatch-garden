@@ -3,12 +3,15 @@ import { CROPS } from './crops.js';
 import { mulberry32 } from './state.js';
 
 const SCENE_SEED_SALT = 1013;
-const STAGE_ZONES = Object.freeze([
-  ...Array(6).fill(0), ...Array(6).fill(1), ...Array(6).fill(2), ...Array(6).fill(3),
+const ABUNDANT_PATCH_STAGES = Object.freeze([
+  3, 2, 3, 3, 3, 0,
+  2, 3, 2, 3, 3, 2,
+  3, 3, 1, 2, 3, 3,
+  3, 2, 3, 2, 0, 3,
 ]);
 const SCENES = Object.freeze({
-  cover: { day: 9, coins: 86, water: 4, basket: [3, 1, 1, 1, 1], stages: STAGE_ZONES, dryBed: 0 },
-  watering: { day: 9, coins: 86, water: 4, basket: [3, 1, 1, 1, 1], stages: STAGE_ZONES, dryBed: 5, wateringBed: 5 },
+  cover: { day: 9, coins: 124, water: 4, basket: [4, 2, 2, 1, 1], stages: ABUNDANT_PATCH_STAGES, dryBed: 5 },
+  watering: { day: 9, coins: 124, water: 4, basket: [4, 2, 2, 1, 1], stages: ABUNDANT_PATCH_STAGES, dryBed: 5, wateringBed: 5 },
   weather: { day: 10, weather: 'Rain', coins: 101, water: 3, basket: [4, 2, 2, 1, 1], stages: [2, 2, 1, 3, 1, 2, 0, 1, 2, 3, 1, 2, 1, 2, 3, 1, 2, 2, 3, 1, 2, 1, 2, 3], wetAll: true },
   market: { day: 12, coins: 176, water: 5, basket: [7, 4, 3, 2, 2], stages: [3, 2, 2, 3, 2, 3, 2, 3, 2, 2, 3, 2, 3, 2, 2, 3, 2, 3, 2, 2, 3, 2, 3, 2], selectedTool: 6 },
 });
@@ -47,10 +50,10 @@ export function applyScene(state, shot) {
     state.seeds[crop.id] = [5, 3, 3, 2, 2][index];
   }
   state.stats = {
-    planted: shot === 'cover' || shot === 'watering' ? 34 : shot === 'weather' ? 57 : 89,
-    harvested: shot === 'cover' || shot === 'watering' ? 10 : shot === 'weather' ? 33 : 65,
+    planted: shot === 'cover' || shot === 'watering' ? 42 : shot === 'weather' ? 57 : 89,
+    harvested: shot === 'cover' || shot === 'watering' ? 18 : shot === 'weather' ? 33 : 65,
     watered: scene.day * 7,
-    sold: shot === 'cover' || shot === 'watering' ? 5 : shot === 'weather' ? 23 : 42,
+    sold: shot === 'cover' || shot === 'watering' ? 8 : shot === 'weather' ? 23 : 42,
   };
   const waterBed = scene.wateringBed;
   state.pointer = waterBed === undefined

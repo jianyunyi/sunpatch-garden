@@ -274,10 +274,16 @@ test('Sunpatch Garden works in a real browser with mouse and keyboard', { timeou
         assert.ok(Object.values(state.harvest).some(amount => amount > 0), scene);
         if (scene === 'cover') {
           assert.ok(Object.values(state.seeds).every(amount => amount > 0));
-          assert.ok([0, 1, 2, 3].every(stage => state.beds.filter(bed => {
+          const stages = state.beds.map(bed => {
             const days = { pea: 2, cob: 4, pepper: 5, melon: 6, root: 8 }[bed.crop];
-            return bed.growth >= days ? stage === 3 : bed.growth <= 0 ? stage === 0 : bed.growth / days < 0.4 ? stage === 1 : stage === 2;
-          }).length >= 4));
+            return bed.growth >= days ? 3 : bed.growth <= 0 ? 0 : bed.growth / days < 0.4 ? 1 : 2;
+          });
+          assert.ok(stages.filter(stage => stage === 3).length >= 10);
+          assert.ok(stages.filter(stage => stage < 2).length <= 3);
+          for (let row = 0; row < 4; row++) {
+            assert.ok(stages.slice(row * 6, row * 6 + 6).includes(3));
+            assert.ok(stages.slice(row * 6, row * 6 + 6).includes(2));
+          }
           await cdp.capture(scene, captureSubmissionShots ? { filename: '1-cover.jpg', format: 'jpeg' } : {});
         } else if (scene === 'watering') {
           const bedIndex = 5;

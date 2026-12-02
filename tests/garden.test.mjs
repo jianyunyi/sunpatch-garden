@@ -232,7 +232,21 @@ test('named screenshot scenes create deterministic gardens that remain playable'
   }
   const cover = applyScene(createState(7), 'cover');
   const stages = cover.beds.map(cropStage);
-  for (const stage of [0, 1, 2, 3]) assert.ok(stages.filter(value => value === stage).length >= 4, `cover includes at least four beds at stage ${stage}`);
+  assert.ok(stages.filter(stage => stage === 3).length >= 10, 'cover is abundant at first glance');
+  assert.ok(stages.filter(stage => stage < 2).length <= 3, 'only a few beds are young');
+  assert.ok(stages.includes(0) && stages.includes(1), 'mounds and sprouts still show the growth cycle');
+  for (let row = 0; row < 4; row++) {
+    const rowStages = stages.slice(row * 6, row * 6 + 6);
+    assert.ok(rowStages.filter(stage => stage === 3).length >= 2, `row ${row + 1} has ripe crops`);
+    assert.ok(rowStages.includes(2), `row ${row + 1} has developing crops`);
+  }
+  const watering = applyScene(createState(7), 'watering');
+  assert.deepEqual(cover.beds.map(({ plantedAt, ...bed }) => bed), watering.beds.map(({ plantedAt, ...bed }) => bed), 'watering continues the same garden');
+  assert.equal(watering.beds[5].moisture, 0);
+  const basketCount = Object.values(cover.harvest).reduce((sum, amount) => sum + amount, 0);
+  assert.equal(basketCount, 10);
+  assert.equal(cover.stats.harvested, cover.stats.sold + basketCount);
+  assert.equal(cover.stats.planted - cover.stats.harvested, 24);
   const rain = applyScene(createState(7), 'weather');
   assert.equal(rain.weather, 'Rain');
   assert.ok(rain.beds.every(bed => bed.moisture === 3));
