@@ -73,24 +73,26 @@ function calendar(ctx, state) {
   }
 }
 
-function header(ctx, state, time, hover) {
+function header(ctx, state, time, hover, photoMode = false) {
   drawWeatherIcon(ctx, 'Sunny', 52, 49, 33, time);
   label(ctx, 'Sunpatch', 79, 48, 31, C.ink, 'Georgia', '700');
   label(ctx, 'Garden', 79, 79, 31, C.ink, 'Georgia', '700');
   label(ctx, 'A little care. A little sunshine.', 32, 112, 12, C.muted);
   calendar(ctx, state);
-  card(ctx, 1150, 27, 260, 86, '#eef0e1');
-  drawWeatherIcon(ctx, state.weather, 1188, 66, 38, time);
-  smallCaps(ctx, 'TODAY’S FORECAST', 1223, 49);
-  label(ctx, state.weather, 1223, 75, 23, C.ink, 'Georgia', '700');
-  const note = state.weather === 'Rain' ? '+2 moisture, a gift from the sky' : state.weather === 'Heatwave' ? 'Soil dries by 2 tonight' : state.weather === 'Cloudy' ? 'A soft, silver sort of day' : 'A good day to grow';
-  label(ctx, note, 1223, 95, 10, C.muted);
+  if (!photoMode) {
+    card(ctx, 1150, 27, 260, 86, '#eef0e1');
+    drawWeatherIcon(ctx, state.weather, 1188, 66, 38, time);
+    smallCaps(ctx, 'TODAY’S FORECAST', 1223, 49);
+    label(ctx, state.weather, 1223, 75, 23, C.ink, 'Georgia', '700');
+    const note = state.weather === 'Rain' ? '+2 moisture, a gift from the sky' : state.weather === 'Heatwave' ? 'Soil dries by 2 tonight' : state.weather === 'Cloudy' ? 'A soft, silver sort of day' : 'A good day to grow';
+    label(ctx, note, 1223, 95, 10, C.muted);
+  }
   label(ctx, `GARDEN No. ${state.seed}`, 1154, 138, 10, C.muted, 'sans-serif', '600');
   roundRect(ctx, soundRect.x, soundRect.y, soundRect.w, soundRect.h, 10, isHover(hover, 'sound') ? '#e2e6d1' : '#eceee0');
   label(ctx, state.soundMuted ? '♪ Sound off' : '♪ Sound on', soundRect.x + soundRect.w / 2, 137, 10, C.green, 'sans-serif', '600', 'center');
 }
 
-function leftRail(ctx, state, time) {
+function leftRail(ctx, state, time, photoMode = false) {
   const ready = state.beds.filter((bed) => bed.crop && bed.growth >= cropById(bed.crop).days).length;
   const planted = state.beds.filter((bed) => bed.crop).length;
   card(ctx, 30, 156, 232, 170);
@@ -125,18 +127,32 @@ function leftRail(ctx, state, time) {
     label(ctx, 'Click an empty bed to plant.', 146, 562, 10, C.muted, 'sans-serif', '400', 'center');
   }
 
-  card(ctx, 30, 585, 232, 147, '#edf0df');
-  smallCaps(ctx, 'SEASON STATS', 50, 612);
-  const stats = [['PLANTED', state.stats.planted], ['HARVESTED', state.stats.harvested], ['SOLD', state.stats.sold]];
-  stats.forEach(([name, value], index) => {
-    const y = 646 + index * 25;
-    label(ctx, name, 50, y, 12, '#53684b', 'sans-serif', '700');
-    label(ctx, `${value}`, 240, y + 1, 17, '#263e30', 'Georgia', '700', 'right');
-  });
-  line(ctx, 50, 718, 242, 718, '#ced6bb');
+  if (!photoMode) {
+    card(ctx, 30, 585, 232, 147, '#edf0df');
+    smallCaps(ctx, 'SEASON STATS', 50, 612);
+    const stats = [['PLANTED', state.stats.planted], ['HARVESTED', state.stats.harvested], ['SOLD', state.stats.sold]];
+    stats.forEach(([name, value], index) => {
+      const y = 646 + index * 25;
+      label(ctx, name, 50, y, 12, '#53684b', 'sans-serif', '700');
+      label(ctx, `${value}`, 240, y + 1, 17, '#263e30', 'Georgia', '700', 'right');
+    });
+    line(ctx, 50, 718, 242, 718, '#ced6bb');
+  }
 }
 
-function rightRail(ctx, state, time, hover) {
+function rightRail(ctx, state, time, hover, photoMode = false) {
+  if (photoMode) {
+    const badge = { x: 1180, y: 27, w: 210, h: 46 };
+    roundRect(ctx, badge.x, badge.y, badge.w, badge.h, 13, '#fffdf2d9', '#d8ddc9');
+    coin(ctx, 1198, 50, 16);
+    label(ctx, `${state.coins}`, 1211, 56, 16, C.ink, 'Georgia', '700');
+    roundRect(ctx, 1273, 43, 19, 14, 3, '#d7b66e', '#947443');
+    ctx.strokeStyle = '#947443';
+    ctx.lineWidth = 1.6;
+    ctx.beginPath(); ctx.arc(1282.5, 45, 6.5, Math.PI, Math.PI * 2); ctx.stroke();
+    label(ctx, `${harvestValue(state)}`, 1377, 56, 16, C.ink, 'Georgia', '700', 'right');
+    return;
+  }
   const finalHarvest = state.phase === 'final-harvest';
   card(ctx, 1150, 156, 260, 76, C.green);
   coin(ctx, 1181, 193, 27);
@@ -207,11 +223,12 @@ function toolbar(ctx, state, time, hover) {
 // Draw the always-visible season HUD, inventory, and player feedback.
 export function drawUI(ctx, state, time, hover = null) {
   ctx.save();
-  header(ctx, state, time, hover);
-  leftRail(ctx, state, time);
-  rightRail(ctx, state, time, hover);
+  const photoMode = Boolean(state.scene);
+  header(ctx, state, time, hover, photoMode);
+  leftRail(ctx, state, time, photoMode);
+  rightRail(ctx, state, time, hover, photoMode);
   toolbar(ctx, state, time, hover);
-  if (state.message && state.messageUntil > time && !state.overlay) {
+  if (!photoMode && state.message && state.messageUntil > time && !state.overlay) {
     const alpha = Math.min(1, (state.messageUntil - time) / 450);
     ctx.globalAlpha = alpha;
     const width = Math.min(790, Math.max(300, ctx.measureText(state.message).width + 52));
