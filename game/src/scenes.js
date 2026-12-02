@@ -10,8 +10,8 @@ const ABUNDANT_PATCH_STAGES = Object.freeze([
   3, 3, 3, 2, 0, 3,
 ]);
 const SCENES = Object.freeze({
-  cover: { day: 9, coins: 124, water: 4, basket: [4, 2, 2, 1, 1], stages: ABUNDANT_PATCH_STAGES, dryBed: 5 },
-  watering: { day: 9, coins: 124, water: 4, basket: [4, 2, 2, 1, 1], stages: ABUNDANT_PATCH_STAGES, dryBed: 5, wateringBed: 5 },
+  cover: { day: 9, weather: 'Sunny', coins: 124, water: 4, basket: [4, 2, 2, 1, 1], stages: ABUNDANT_PATCH_STAGES, dryBed: 5 },
+  watering: { day: 9, weather: 'Sunny', coins: 124, water: 4, basket: [4, 2, 2, 1, 1], stages: ABUNDANT_PATCH_STAGES, dryBed: 5, wateringBed: 5 },
   weather: { day: 10, weather: 'Rain', coins: 101, water: 3, basket: [4, 2, 2, 1, 1], stages: [2, 3, 3, 3, 1, 2, 0, 3, 2, 3, 2, 3, 3, 2, 3, 1, 2, 3, 3, 2, 3, 2, 2, 3], wetAll: true },
   market: { day: 12, coins: 176, water: 5, basket: [7, 4, 3, 2, 2], stages: [3, 3, 2, 3, 2, 3, 3, 3, 2, 3, 3, 2, 3, 2, 3, 3, 2, 3, 2, 3, 3, 2, 3, 3], selectedTool: 6 },
 });
