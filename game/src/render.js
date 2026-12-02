@@ -8,6 +8,13 @@ export const COLORS = { paper: '#f8f5e9', ink: '#283e30', green: '#476a43', mute
 export const WORLD = { x: 288, y: 156, w: 832, h: 576, gridX: 341, gridY: 300, bedW: 102, bedH: 72, stepX: 118, stepY: 87, pump: { x: 1025, y: 626, w: 82, h: 94 } };
 const MOISTURE_COLORS = ['#d2b27e', '#a8875e', '#766044', '#493d32'];
 const RAIN_STREAK_COUNT = 72;
+const CROP_ART = Object.freeze({
+  pea: { fruit: '#8fce3f', leaf: '#367a49', light: '#65a94f' },
+  cob: { fruit: '#ffc83e', leaf: '#438044', light: '#80ad46' },
+  pepper: { fruit: '#f26442', leaf: '#2f7651', light: '#5ca068' },
+  melon: { fruit: '#78add9', leaf: '#397e70', light: '#69a58a' },
+  root: { fruit: '#b983cc', leaf: '#527d48', light: '#8eae56' },
+});
 
 // Draw a rounded rectangle with optional fill and outline.
 export function roundRect(ctx, x, y, w, h, r, fill, stroke) {
@@ -44,6 +51,15 @@ function droplet(ctx, x, y, size, color) {
   ctx.beginPath(); ctx.moveTo(x, y - size);
   ctx.bezierCurveTo(x + size * 1.6, y + size * .5, x + size * .7, y + size * 1.5, x, y + size * 1.5);
   ctx.bezierCurveTo(x - size * .7, y + size * 1.5, x - size * 1.6, y + size * .5, x, y - size); ctx.fillStyle = color; ctx.fill();
+}
+
+// Small open blossoms add a second layer of color to the foliage.
+function blossom(ctx, x, y, size, color = '#fff4d0') {
+  for (let petal = 0; petal < 5; petal++) {
+    const angle = petal * Math.PI * .4;
+    ellipse(ctx, x + Math.cos(angle) * size * .65, y + Math.sin(angle) * size * .65, size * .55, size * .55, color);
+  }
+  ellipse(ctx, x, y, size * .35, size * .35, '#e9b83b');
 }
 
 // All crop artwork is drawn here, from tiny packet illustrations to ripe beds.
@@ -89,16 +105,19 @@ export function drawCrop(ctx, cropId, stage, x, y, size, time = 0) {
     ctx.restore(); return;
   }
   const ripe = stage === 3;
-  if (!ripe) ctx.scale(.78, .78);
+  const art = CROP_ART[cropId];
+  if (!ripe) ctx.scale(.82, .82);
   if (cropId === 'pea') {
-    line(ctx, [[0, 0], [-3, -47], [4, -57]], '#6b8b52', 4);
-    for (const [lx, ly, a] of [[-1, -14, -.95], [-2, -28, .85], [-3, -38, -.9], [0, -48, .8]]) leaf(ctx, lx, ly, 11, 23, a, c.leafColor);
-    ctx.strokeStyle = '#77975b'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.arc(11, -55, 6, -.6, 4.5); ctx.stroke();
-    for (const [px, py, angle] of [[-15, -28, -.25], [10, -39, .25], [7, -15, -.15]]) {
+    line(ctx, [[0, 1], [-3, -47], [4, -60]], art.leaf, 4.5);
+    for (const [lx, ly, a] of [[0, -6, -1.15], [-1, -17, 1.1], [-2, -30, -.95], [-3, -39, .9], [0, -49, -.8], [3, -55, .8]]) leaf(ctx, lx, ly, 13, 25, a, ly < -40 ? art.light : art.leaf);
+    ctx.strokeStyle = art.light; ctx.lineWidth = 1.7; ctx.beginPath(); ctx.arc(13, -57, 7, -.6, 4.5); ctx.stroke();
+    for (const [px, py, angle] of [[-18, -29, -.3], [13, -41, .25], [6, -15, -.15]]) {
       ctx.save(); ctx.translate(px, py); ctx.rotate(angle);
       if (ripe) {
-        roundRect(ctx, -8, -14, 16, 34, 8, c.color, '#709751');
-        for (let j = 0; j < 3; j++) ellipse(ctx, -1, -6 + j * 8, 4, 4, '#e1f2a5');
+        ctx.lineWidth = 1.3;
+        roundRect(ctx, -10, -15, 20, 39, 10, art.fruit, '#427c32');
+        line(ctx, [[-7, -7], [-7, 13]], '#d8ee8b', 1.8);
+        for (let j = 0; j < 3; j++) { ellipse(ctx, 1, -6 + j * 10, 5.6, 5.3, '#b7e469'); ellipse(ctx, 0, -8 + j * 10, 2.4, 1.6, '#edf9b5'); }
       } else {
         ctx.beginPath(); ctx.moveTo(0, -12); ctx.quadraticCurveTo(8, -2, 1, 13); ctx.quadraticCurveTo(-8, 5, 0, -12);
         ctx.fillStyle = '#83a85e'; ctx.fill();
@@ -106,48 +125,62 @@ export function drawCrop(ctx, cropId, stage, x, y, size, time = 0) {
       }
       ctx.restore();
     }
+    blossom(ctx, -21, -48, 3.6);
+    if (ripe) blossom(ctx, 24, -20, 3, '#f4deee');
   } else if (cropId === 'cob') {
-    line(ctx, [[0, 2], [0, -62]], '#69844c', 5);
-    for (const [lx, ly, a] of [[0, -12, -1], [0, -23, 1], [0, -35, -.7], [0, -44, .6]]) leaf(ctx, lx, ly, 9, 39, a, c.leafColor);
-    line(ctx, [[0, -53], [-10, -65]], '#b59f60', 2); line(ctx, [[0, -54], [9, -66]], '#b59f60', 2);
+    line(ctx, [[0, 2], [0, -65]], art.leaf, 5);
+    for (const [lx, ly, a] of [[0, -7, -1.1], [0, -14, 1.05], [0, -27, -.85], [0, -34, .8], [0, -44, -.45], [0, -47, .45]]) leaf(ctx, lx, ly, 11, 39, a, ly < -35 ? art.light : art.leaf);
+    for (const dx of [-12, -6, 0, 7, 13]) line(ctx, [[0, -57], [dx, -69 - (dx % 3)]], '#d7ac3c', 2);
     if (ripe) {
-      ctx.save(); ctx.rotate(.22); roundRect(ctx, 1, -48, 17, 34, 9, c.color);
-      for (let a = 0; a < 3; a++) for (let b = 0; b < 5; b++) ellipse(ctx, 5 + a * 5, -42 + b * 5, 1.5, 1.6, '#ffe7a3');
-      leaf(ctx, 7, -12, 7, 25, -.35, '#819d56'); ctx.restore();
+      for (const [cx, cy, angle, scale] of [[11, -33, .24, 1], [-13, -20, -.38, .82]]) {
+        ctx.save(); ctx.translate(cx, cy); ctx.rotate(angle); ctx.scale(scale, scale);
+        roundRect(ctx, -11, -22, 22, 43, 11, '#d79b25');
+        roundRect(ctx, -9, -22, 18, 41, 9, art.fruit);
+        for (let a = 0; a < 3; a++) for (let b = 0; b < 6; b++) ellipse(ctx, -5 + a * 5, -16 + b * 5.7, 2, 2.2, a === 0 ? '#fff2a1' : '#ffe27a');
+        leaf(ctx, -2, 21, 8, 27, -.55, art.light); leaf(ctx, 3, 22, 7, 23, .6, art.leaf);
+        ctx.restore();
+      }
     } else ellipse(ctx, 9, -30, 5, 13, '#bfce7a', .25);
   } else if (cropId === 'pepper') {
-    line(ctx, [[0, 1], [-2, -49], [-10, -60]], c.leafColor, 4);
-    for (const [lx, ly, a] of [[0, -10, -1.1], [-1, -24, 1.1], [-2, -32, -1], [-3, -45, .9], [-7, -53, -.5]]) leaf(ctx, lx, ly, 12, 26, a, c.leafColor);
-    for (const [px, py] of [[-14, -33], [15, -24], [8, -49]]) {
+    line(ctx, [[0, 1], [-2, -49], [-10, -60]], art.leaf, 4.5);
+    for (const [lx, ly, a] of [[0, -5, -1.2], [0, -12, 1.2], [-1, -25, 1.1], [-2, -32, -1], [-3, -45, .9], [-7, -53, -.5], [-10, -57, .35]]) leaf(ctx, lx, ly, 14, 28, a, ly < -40 ? art.light : art.leaf);
+    for (const [px, py] of [[-18, -32], [16, -20], [10, -50]]) {
       if (!ripe) { ellipse(ctx, px, py, 3.5, 4, '#eed49d'); continue; }
-      ctx.beginPath(); ctx.moveTo(px - 6, py); ctx.bezierCurveTo(px - 16, py + 10, px - 4, py + 28, px + 8, py + 24); ctx.bezierCurveTo(px - 1, py + 16, px + 12, py + 6, px + 3, py); ctx.fillStyle = c.color; ctx.fill();
-      line(ctx, [[px - 1, py + 2], [px - 2, py - 3]], '#567d4c', 3);
-      line(ctx, [[px - 6, py + 6], [px - 7, py + 13]], '#ffc3a2', 2);
+      ctx.beginPath(); ctx.moveTo(px - 7, py); ctx.bezierCurveTo(px - 20, py + 11, px - 7, py + 34, px + 10, py + 29); ctx.bezierCurveTo(px - 1, py + 18, px + 15, py + 7, px + 4, py); ctx.fillStyle = '#bc4531'; ctx.fill();
+      ctx.beginPath(); ctx.moveTo(px - 6, py); ctx.bezierCurveTo(px - 16, py + 10, px - 7, py + 29, px + 7, py + 28); ctx.bezierCurveTo(px - 2, py + 17, px + 12, py + 6, px + 3, py); ctx.fillStyle = art.fruit; ctx.fill();
+      line(ctx, [[px - 1, py + 2], [px - 2, py - 4]], art.leaf, 3.5);
+      line(ctx, [[px - 7, py + 7], [px - 8, py + 15]], '#ffce91', 2.8);
     }
+    blossom(ctx, -24, -47, 3.2);
+    blossom(ctx, 23, -42, 2.8);
   } else if (cropId === 'melon') {
-    line(ctx, [[-26, 0], [-12, -12], [8, -6], [27, -19]], c.leafColor, 4);
-    for (const [lx, ly, a] of [[-17, -4, -.6], [7, -9, .2], [24, -16, .8]]) {
-      leaf(ctx, lx, ly, 14, 22, a, c.leafColor); leaf(ctx, lx, ly - 2, 9, 21, a - .6, '#85a28b');
+    line(ctx, [[-33, 3], [-18, -13], [8, -6], [31, -22]], art.leaf, 4);
+    for (const [lx, ly, a] of [[-26, -5, -.8], [-15, -15, -.3], [5, -16, .3], [25, -20, .9]]) {
+      leaf(ctx, lx, ly, 16, 26, a, art.leaf); leaf(ctx, lx, ly - 2, 11, 23, a - .6, art.light);
     }
-    ctx.strokeStyle = c.leafColor; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(34, -15, 7, -2.7, 2.4); ctx.stroke();
+    ctx.strokeStyle = art.leaf; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(35, -18, 7, -2.7, 2.4); ctx.stroke();
     if (ripe) {
-      ellipse(ctx, -10, -7, 22, 19, c.color, -.15); ellipse(ctx, 19, -2, 15, 14, '#b8cbdb');
-      for (const [mx, my, scale] of [[-10, -7, 1], [19, -2, .7]]) {
+      ellipse(ctx, -12, -4, 27, 23, '#4b81ad', -.15); ellipse(ctx, -13, -6, 25.5, 21, art.fruit, -.15); ellipse(ctx, 22, 1, 19, 17, '#9ec7e4');
+      for (const [mx, my, scale] of [[-12, -5, 1.18], [22, 1, .83]]) {
         ctx.save(); ctx.translate(mx, my); ctx.scale(scale, scale);
-        ctx.strokeStyle = '#7e9db3'; ctx.lineWidth = 2;
+        ctx.strokeStyle = '#4e85b3'; ctx.lineWidth = 2.3;
         for (const offset of [-10, 1, 11]) { ctx.beginPath(); ctx.ellipse(offset * .6, 0, 6, 17, -.15, -.5 * Math.PI, .5 * Math.PI); ctx.stroke(); }
-        ellipse(ctx, -9, -9, 6, 3, '#dfe9ed', -.5); ctx.restore();
+        ellipse(ctx, -9, -10, 6, 3, '#e0f2fb', -.5); ctx.restore();
       }
     } else { ellipse(ctx, -5, -3, 10, 8, '#a8bba5'); star(ctx, 20, -9, 5, '#eddaa0'); }
+    blossom(ctx, -31, -22, 4.2, '#ffe7a1'); blossom(ctx, 33, -31, 3.6, '#ffe7a1');
   } else {
+    for (const [a, h] of [[-1.1, 42], [-.65, 51], [-.25, 56], [.2, 58], [.65, 49], [1.05, 40]]) leaf(ctx, 0, -8, 10, h, a, a > 0 ? art.light : art.leaf);
     if (ripe) {
-      ctx.beginPath(); ctx.moveTo(-17, -11); ctx.quadraticCurveTo(-22, 5, 0, 20); ctx.quadraticCurveTo(22, 5, 17, -11); ctx.closePath(); ctx.fillStyle = c.color; ctx.fill();
-      line(ctx, [[0, 17], [-3, 25]], '#c6a5ce', 2);
-      star(ctx, 0, 1, 7, '#ecd4e8', .3);
-      line(ctx, [[-10, -4], [-5, -4]], '#a584b0', 1.5);
+      ctx.beginPath(); ctx.moveTo(-21, -9); ctx.quadraticCurveTo(-27, 9, 0, 26); ctx.quadraticCurveTo(27, 9, 21, -9); ctx.closePath(); ctx.fillStyle = '#865a9a'; ctx.fill();
+      ctx.beginPath(); ctx.moveTo(-20, -10); ctx.quadraticCurveTo(-24, 7, -1, 23); ctx.quadraticCurveTo(23, 7, 20, -10); ctx.closePath(); ctx.fillStyle = art.fruit; ctx.fill();
+      line(ctx, [[0, 23], [-4, 31]], '#9e72b0', 2.5);
+      ellipse(ctx, -10, -1, 4, 7, '#d7b0e2', -.4);
+      star(ctx, 1, 5, 9, '#fff0bd', .3);
+      line(ctx, [[8, -3], [14, -3]], '#845194', 1.5);
     } else ellipse(ctx, 0, 0, 11, 6, '#ba9bbf');
-    for (const [a, h] of [[-.9, 43], [-.45, 49], [0, 55], [.45, 47], [.9, 40]]) leaf(ctx, 0, -8, 9, h, a, a === 0 ? '#9ba675' : c.leafColor);
-    if (ripe) { star(ctx, -22, -40, 4, '#d6bed8'); star(ctx, 19, -47, 3, '#edcf87'); }
+    leaf(ctx, 0, -9, 7, 45, .05, '#9dbb63');
+    if (ripe) { star(ctx, -27, -42, 4.5, '#f0d1eb'); star(ctx, 25, -48, 4, '#ffe29b'); }
   }
   ctx.restore();
 }
@@ -290,7 +323,7 @@ function drawBed(ctx, bed, index, state, time, hovered) {
     ellipse(ctx, b.x + b.w / 2, b.y + 45, stage >= 2 ? 27 : 15, 7, '#292f2428');
     const effect = state.effects.find((e) => e.index === index && e.type === 'plant');
     const pop = effect ? 1 + Math.sin(Math.min(1, (time - effect.born) / 400) * Math.PI) * .16 : 1;
-    drawCrop(ctx, crop.id, stage, b.x + b.w / 2, b.y + 45, 65 * pop, time);
+    drawCrop(ctx, crop.id, stage, b.x + b.w / 2, b.y + 45, (stage === 3 ? 73 : stage === 2 ? 69 : 65) * pop, time);
     if (stage === 3) {
       ellipse(ctx, b.x + b.w - 9, b.y + 4, 8.5, 8.5, '#f7ebba');
       line(ctx, [[b.x + b.w - 13, b.y + 4], [b.x + b.w - 10, b.y + 7], [b.x + b.w - 5, b.y + 1]], '#657c43', 1.8);
