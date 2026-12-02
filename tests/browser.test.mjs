@@ -89,6 +89,8 @@ class CDP {
   }
 
   async capture(name, { filename = null, format = 'png' } = {}) {
+    // Advance actual game animation by an exact amount before photographing it.
+    await this.evaluate('window.__sunpatchCaptureClock?.advance(250)');
     await this.evaluate('new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)))');
     const capture = await this.send('Page.captureScreenshot', { format, ...(format === 'jpeg' ? { quality: 92 } : {}) });
     const path = filename ? resolve(root, 'screenshots', filename) : resolve(root, '.tmp', `${name}-qa.${format}`);
@@ -263,51 +265,67 @@ test('Sunpatch Garden works in a real browser with mouse and keyboard', { timeou
 
     await t.test('four capture scenes show the garden, watering, rain, and market', async () => {
       await cdp.send('Emulation.setDeviceMetricsOverride', { width: 1280, height: 800, deviceScaleFactor: 1, mobile: false });
-      for (const [scene, day, selectedTool] of [['cover', 9, 0], ['watering', 9, 0], ['weather', 10, 0], ['market', 12, 6]]) {
-        const state = await cdp.navigate(`?seed=7&shot=${scene}`);
-        assert.equal(state.day, day, scene);
-        assert.equal(state.beds.length, 24, scene);
-        assert.equal(state.beds.filter(bed => bed.crop).length, 24, scene);
-        assert.equal(new Set(state.beds.map(bed => bed.crop)).size, 5, scene);
-        assert.equal(state.selectedTool, selectedTool, scene);
-        assert.equal(state.overlay, null, scene);
-        assert.ok(Object.values(state.harvest).some(amount => amount > 0), scene);
-        if (scene === 'cover') {
-          assert.ok(Object.values(state.seeds).every(amount => amount > 0));
-          const stages = state.beds.map(bed => {
-            const days = { pea: 2, cob: 4, pepper: 5, melon: 6, root: 8 }[bed.crop];
-            return bed.growth >= days ? 3 : bed.growth <= 0 ? 0 : bed.growth / days < 0.4 ? 1 : 2;
+      // Only capture documents receive a controlled clock. Native browser RAF,
+      // real modules, canvas drawing, and mouse events still do all the work.
+      const clockScript = await cdp.send('Page.addScriptToEvaluateOnNewDocument', {
+        source: `
+          let captureTime = 1000;
+          const nativeFrame = window.requestAnimationFrame.bind(window);
+          Object.defineProperty(performance, 'now', { value: () => captureTime });
+          window.requestAnimationFrame = callback => nativeFrame(() => callback(captureTime));
+          Object.defineProperty(window, '__sunpatchCaptureClock', {
+            value: Object.freeze({ advance: milliseconds => { captureTime += milliseconds; } }),
           });
-          assert.ok(stages.filter(stage => stage === 3).length >= 10);
-          assert.ok(stages.filter(stage => stage < 2).length <= 3);
-          for (let row = 0; row < 4; row++) {
-            assert.ok(stages.slice(row * 6, row * 6 + 6).includes(3));
-            assert.ok(stages.slice(row * 6, row * 6 + 6).includes(2));
+        `,
+      });
+      try {
+        for (const [scene, day, selectedTool] of [['cover', 9, 0], ['watering', 9, 0], ['weather', 10, 0], ['market', 12, 6]]) {
+          const state = await cdp.navigate(`?seed=7&shot=${scene}`);
+          assert.equal(state.day, day, scene);
+          assert.equal(state.beds.length, 24, scene);
+          assert.equal(state.beds.filter(bed => bed.crop).length, 24, scene);
+          assert.equal(new Set(state.beds.map(bed => bed.crop)).size, 5, scene);
+          assert.equal(state.selectedTool, selectedTool, scene);
+          assert.equal(state.overlay, null, scene);
+          assert.ok(Object.values(state.harvest).some(amount => amount > 0), scene);
+          if (scene === 'cover') {
+            assert.ok(Object.values(state.seeds).every(amount => amount > 0));
+            const stages = state.beds.map(bed => {
+              const days = { pea: 2, cob: 4, pepper: 5, melon: 6, root: 8 }[bed.crop];
+              return bed.growth >= days ? 3 : bed.growth <= 0 ? 0 : bed.growth / days < 0.4 ? 1 : 2;
+            });
+            assert.ok(stages.filter(stage => stage === 3).length >= 10);
+            assert.ok(stages.filter(stage => stage < 2).length <= 3);
+            for (let row = 0; row < 4; row++) {
+              assert.ok(stages.slice(row * 6, row * 6 + 6).includes(3));
+              assert.ok(stages.slice(row * 6, row * 6 + 6).includes(2));
+            }
+            await cdp.capture(scene, captureSubmissionShots ? { filename: '1-cover.jpg', format: 'jpeg' } : {});
+          } else if (scene === 'watering') {
+            const bedIndex = 5;
+            const x = (341 + (bedIndex % 6) * 118 + 51) * 8 / 9;
+            const y = (300 + Math.floor(bedIndex / 6) * 87 + 36) * 8 / 9;
+            assert.equal(state.beds[bedIndex].moisture, 0);
+            await cdp.click(x, y);
+            const watered = await cdp.state();
+            assert.equal(watered.beds[bedIndex].moisture, 3);
+            assert.ok(watered.particles.length > 0);
+            assert.ok(Math.abs(watered.pointer.x - (341 + (bedIndex % 6) * 118 + 51)) < 1);
+            await cdp.capture(scene, captureSubmissionShots ? { filename: '2-watering.jpg', format: 'jpeg' } : {});
+          } else if (scene === 'weather') {
+            assert.equal(state.weather, 'Rain');
+            assert.ok(state.beds.every(bed => bed.moisture === 3));
+            await cdp.capture(scene, captureSubmissionShots ? { filename: '3-weather.jpg', format: 'jpeg' } : {});
+          } else {
+            assert.ok(Object.values(state.harvest).every(amount => amount > 0));
+            assert.ok(state.particles.length > 0, 'market scene opens with the sale sparkle effect');
+            assert.equal(state.pointer.x, 1280);
+            assert.equal(state.pointer.y, 540);
+            await cdp.capture(scene, captureSubmissionShots ? { filename: '4-market.jpg', format: 'jpeg' } : {});
           }
-          await cdp.capture(scene, captureSubmissionShots ? { filename: '1-cover.jpg', format: 'jpeg' } : {});
-        } else if (scene === 'watering') {
-          const bedIndex = 5;
-          const x = (341 + (bedIndex % 6) * 118 + 51) * 8 / 9;
-          const y = (300 + Math.floor(bedIndex / 6) * 87 + 36) * 8 / 9;
-          assert.equal(state.beds[bedIndex].moisture, 0);
-          await cdp.click(x, y);
-          const watered = await cdp.state();
-          assert.equal(watered.beds[bedIndex].moisture, 3);
-          assert.ok(watered.particles.length > 0);
-          assert.ok(Math.abs(watered.pointer.x - (341 + (bedIndex % 6) * 118 + 51)) < 1);
-          await cdp.evaluate('new Promise(resolve => setTimeout(resolve, 250))');
-          await cdp.capture(scene, captureSubmissionShots ? { filename: '2-watering.jpg', format: 'jpeg' } : {});
-        } else if (scene === 'weather') {
-          assert.equal(state.weather, 'Rain');
-          assert.ok(state.beds.every(bed => bed.moisture === 3));
-          await cdp.capture(scene, captureSubmissionShots ? { filename: '3-weather.jpg', format: 'jpeg' } : {});
-        } else {
-          assert.ok(Object.values(state.harvest).every(amount => amount > 0));
-          assert.ok(state.particles.length > 0, 'market scene opens with the sale sparkle effect');
-          assert.equal(state.pointer.x, 1280);
-          assert.equal(state.pointer.y, 540);
-          await cdp.capture(scene, captureSubmissionShots ? { filename: '4-market.jpg', format: 'jpeg' } : {});
         }
+      } finally {
+        await cdp.send('Page.removeScriptToEvaluateOnNewDocument', { identifier: clockScript.identifier });
       }
       await cdp.send('Emulation.setDeviceMetricsOverride', { width: 1440, height: 900, deviceScaleFactor: 1, mobile: false });
     });
