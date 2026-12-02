@@ -1,6 +1,6 @@
-[![MIT license](https://img.shields.io/badge/license-MIT-769567)](./LICENSE)
-[![make.fun bounty](https://img.shields.io/badge/make.fun-best%20gardening%20game-e8b459)](https://make.fun/c/best-gardening-game-20261201-2200)
-[![Node 22](https://img.shields.io/badge/Node-22-568b54)](https://nodejs.org/)
+[![make.fun · best-gardening-game-20261201-2200](https://make.fun/badge/best-gardening-game-20261201-2200.svg)](https://make.fun/bounty/best-gardening-game-20261201-2200?utm_source=github&utm_medium=readme&utm_campaign=best-gardening-game-20261201-2200)
+[![rank](https://make.fun/badge/best-gardening-game-20261201-2200/jianyunyi/sunpatch-garden/rank.svg)](https://make.fun/bounty/best-gardening-game-20261201-2200/leaderboard?utm_source=github&utm_medium=readme&utm_campaign=best-gardening-game-20261201-2200)
+[![reward](https://make.fun/badge/best-gardening-game-20261201-2200/jianyunyi/sunpatch-garden/reward.svg)](https://make.fun/bounty/best-gardening-game-20261201-2200?utm_source=github&utm_medium=readme&utm_campaign=best-gardening-game-20261201-2200)
 
 # Sunpatch Garden
 
