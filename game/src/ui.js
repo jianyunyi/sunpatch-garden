@@ -125,11 +125,13 @@ function leftRail(ctx, state, time) {
 
   card(ctx, 30, 585, 232, 147, '#edf0df');
   smallCaps(ctx, 'THE GARDENER’S NOTE', 50, 612);
-  const notes = state.weather === 'Heatwave'
-    ? ['A warm one! Soil loses two', 'moisture tonight. A full can', 'makes a happy garden.']
-    : state.weather === 'Rain'
-      ? ['A little help from the clouds.', 'Every bed has gained two', 'moisture. Enjoy the drizzle.']
-      : ['Darker soil holds more water.', 'A moist bed grows overnight.', 'Ripe crops wait patiently.'];
+  const notes = state.day === 28
+    ? ['Harvest before the final sunset.', 'Only coins and basket value', 'count toward your season score.']
+    : state.weather === 'Heatwave'
+      ? ['A warm one! Soil loses two', 'moisture tonight. A full can', 'makes a happy garden.']
+      : state.weather === 'Rain'
+        ? ['A little help from the clouds.', 'Every bed has gained two', 'moisture. Enjoy the drizzle.']
+        : ['Darker soil holds more water.', 'A moist bed grows overnight.', 'Ripe crops wait patiently.'];
   notes.forEach((text, i) => label(ctx, text, 50, 641 + i * 19, 12, '#6d7c61'));
   line(ctx, 50, 702, 123, 702, '#ced6bb');
   label(ctx, 'slow days, good things', 139, 706, 10, '#8b967d', 'Georgia', '400', 'center');
@@ -140,7 +142,7 @@ function rightRail(ctx, state, time, hover) {
   coin(ctx, 1181, 193, 27);
   smallCaps(ctx, 'YOUR COINS', 1206, 181, '#dce7ca');
   label(ctx, `${state.coins}`, 1206, 211, 29, '#fffdf1', 'Georgia', '700');
-  label(ctx, 'a little seed money', 1390, 208, 10, '#d3dfc3', 'Georgia', '400', 'right');
+  label(ctx, 'a little seed money', 1390, 181, 10, '#d3dfc3', 'Georgia', '400', 'right');
 
   card(ctx, 1150, 250, 260, 326);
   smallCaps(ctx, 'FRESH FROM YOUR PATCH', 1170, 276);
@@ -154,12 +156,14 @@ function rightRail(ctx, state, time, hover) {
   }
   line(ctx, 1170, 484, 1390, 484);
   label(ctx, 'Basket value', 1170, 507, 12, C.muted);
-  coin(ctx, 1355, 503, 13);
-  label(ctx, `${harvestValue(state)}`, 1389, 507, 15, C.ink, 'sans-serif', '700', 'right');
+  const basketValue = `${harvestValue(state)}`;
+  ctx.font = '700 15px sans-serif';
+  coin(ctx, 1377 - ctx.measureText(basketValue).width, 503, 13);
+  label(ctx, basketValue, 1389, 507, 15, C.ink, 'sans-serif', '700', 'right');
   button(ctx, sellRect, 'Market stall  ↗', isHover(hover, 'sell'), false, harvestValue(state) === 0);
 
-  smallCaps(ctx, 'A DAY WELL TENDED', 1280, 608, C.muted, 'center');
-  label(ctx, 'Let your little garden grow.', 1280, 628, 12, C.muted, 'Georgia', '400', 'center');
+  smallCaps(ctx, state.day === 28 ? 'THE LAST LITTLE SUNSET' : 'A DAY WELL TENDED', 1280, 608, C.muted, 'center');
+  label(ctx, state.day === 28 ? 'Harvest your ripe crops first.' : 'Let your little garden grow.', 1280, 628, 12, C.muted, 'Georgia', '400', 'center');
   button(ctx, endRect, state.day === 28 ? 'Finish the season  →' : 'End day  →', isHover(hover, 'end'));
   roundRect(ctx, 1348, 682, 45, 17, 4, '#ffffff17');
   label(ctx, 'SPACE', 1370, 694, 8, '#e9eddd', 'sans-serif', '600', 'center');
@@ -257,14 +261,25 @@ export function drawOverlay(ctx, state, time) {
     button(ctx, { x: 550, y: 610, w: 340, h: 56 }, 'Play again  ↻', false);
     label(ctx, `Another beginning, the same little seed. No. ${state.seed}`, 720, 687, 11, C.muted, 'Georgia', '400', 'center');
   } else {
-    roundRect(ctx, 500, 388, 205, 86, 12, '#e9eddb');
-    roundRect(ctx, 735, 388, 205, 86, 12, '#f3e8c6');
+    roundRect(ctx, 500, 388, 205, 108, 12, '#e9eddb');
+    roundRect(ctx, 735, 388, 205, 108, 12, '#f3e8c6');
     label(ctx, `${o.grew}`, 602, 431, 31, C.green, 'Georgia', '700', 'center');
     label(ctx, 'plants grew', 602, 455, 12, C.muted, 'sans-serif', '400', 'center');
     label(ctx, `${o.ready}`, 837, 431, 31, '#947734', 'Georgia', '700', 'center');
     label(ctx, 'newly ready', 837, 455, 12, '#93815b', 'sans-serif', '400', 'center');
+    for (const [left, counts] of [[500, o.grewByCrop], [735, o.readyByCrop]]) {
+      CROPS.forEach((crop, index) => {
+        const count = counts?.[crop.id] ?? 0;
+        const x = left + 26 + index * 37;
+        ctx.save();
+        ctx.globalAlpha = count ? 1 : 0.28;
+        drawCrop(ctx, crop.id, 3, x - 5, 486, 16, time);
+        label(ctx, `${count}`, x + 7, 482, 10, C.green, 'sans-serif', '600');
+        ctx.restore();
+      });
+    }
     const waitNote = o.waiting ? `${o.waiting} thirsty ${o.waiting === 1 ? 'plant rested' : 'plants rested'}. A drink will help tomorrow.` : `${o.totalReady} ripe ${o.totalReady === 1 ? 'crop is' : 'crops are'} waiting patiently for you.`;
-    label(ctx, waitNote, 720, 505, 13, C.muted, 'sans-serif', '400', 'center');
+    label(ctx, waitNote, 720, 520, 13, C.muted, 'sans-serif', '400', 'center');
     drawWeatherIcon(ctx, o.tomorrow, 640, 551, 31, time);
     smallCaps(ctx, 'TOMORROW', 667, 542);
     label(ctx, o.tomorrow, 667, 563, 19, C.ink, 'Georgia', '700');

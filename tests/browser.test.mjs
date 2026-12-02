@@ -1,0 +1,291 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { spawn } from 'node:child_process';
+import { createHash } from 'node:crypto';
+import { mkdir, rm, writeFile } from 'node:fs/promises';
+import { dirname, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { setTimeout as pause } from 'node:timers/promises';
+
+// No browser driver dependency: use Chromium's public DevTools protocol directly.
+const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
+const origin = 'http://127.0.0.1:8080';
+const debugOrigin = 'http://127.0.0.1:9223';
+const profile = resolve(root, '.tmp', `browser-profile-${process.pid}`);
+const browserPath = process.env.CHROMIUM_PATH || '/opt/meta-chromium/chrome';
+
+async function until(check, description, timeout = 10000) {
+  const deadline = Date.now() + timeout;
+  let lastError;
+  while (Date.now() < deadline) {
+    try {
+      const result = await check();
+      if (result) return result;
+    } catch (error) {
+      lastError = error;
+    }
+    await pause(30);
+  }
+  throw new Error(`Timed out waiting for ${description}${lastError ? `: ${lastError.message}` : ''}`);
+}
+
+class CDP {
+  constructor(socket) {
+    this.socket = socket;
+    this.nextId = 0;
+    this.pending = new Map();
+    this.listeners = new Map();
+    socket.addEventListener('message', (event) => {
+      const message = JSON.parse(String(event.data));
+      if (message.id) {
+        const pending = this.pending.get(message.id);
+        if (!pending) return;
+        this.pending.delete(message.id);
+        clearTimeout(pending.timeout);
+        if (message.error) pending.reject(new Error(JSON.stringify(message.error)));
+        else pending.resolve(message.result);
+      } else {
+        for (const listener of this.listeners.get(message.method) || []) listener(message.params);
+      }
+    });
+  }
+
+  static async open(url) {
+    const socket = new WebSocket(url);
+    await new Promise((resolveOpen, reject) => {
+      socket.addEventListener('open', resolveOpen, { once: true });
+      socket.addEventListener('error', reject, { once: true });
+    });
+    return new CDP(socket);
+  }
+
+  on(method, listener) {
+    const listeners = this.listeners.get(method) || [];
+    listeners.push(listener);
+    this.listeners.set(method, listeners);
+  }
+
+  send(method, params = {}) {
+    const id = ++this.nextId;
+    return new Promise((resolveCommand, reject) => {
+      const timeout = setTimeout(() => {
+        this.pending.delete(id);
+        reject(new Error(`DevTools timed out: ${method}`));
+      }, 5000);
+      this.pending.set(id, { resolve: resolveCommand, reject, timeout });
+      this.socket.send(JSON.stringify({ id, method, params }));
+    });
+  }
+
+  async evaluate(expression) {
+    const result = await this.send('Runtime.evaluate', { expression, returnByValue: true, awaitPromise: true });
+    if (result.exceptionDetails) throw new Error(result.exceptionDetails.text + ': ' + (result.exceptionDetails.exception?.description || expression));
+    return result.result.value;
+  }
+
+  async state() {
+    return this.evaluate('window.sunpatch?.getState()');
+  }
+
+  async navigate(query = '') {
+    const url = `${origin}/${query}`;
+    await this.send('Page.navigate', { url });
+    await until(async () => this.evaluate(`document.URL === ${JSON.stringify(url)} && document.readyState === "complete" && Boolean(window.sunpatch?.getState)`), 'the playable game');
+    // A frame verifies that the drawing loop actually runs after module startup.
+    await this.evaluate('new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)))');
+    return this.state();
+  }
+
+  async click(x, y, modifiers = 0) {
+    await this.send('Input.dispatchMouseEvent', { type: 'mouseMoved', x, y, modifiers });
+    await this.send('Input.dispatchMouseEvent', { type: 'mousePressed', x, y, button: 'left', clickCount: 1, modifiers });
+    await this.send('Input.dispatchMouseEvent', { type: 'mouseReleased', x, y, button: 'left', clickCount: 1, modifiers });
+  }
+
+  async key(code) {
+    const key = code === 'Space' ? ' ' : code.startsWith('Digit') ? code.slice(5) : code.slice(3).toLowerCase();
+    const virtual = code === 'Space' ? 32 : key.toUpperCase().charCodeAt(0);
+    const params = { code, key, windowsVirtualKeyCode: virtual, nativeVirtualKeyCode: virtual };
+    await this.send('Input.dispatchKeyEvent', { type: 'keyDown', ...params });
+    await this.send('Input.dispatchKeyEvent', { type: 'keyUp', ...params });
+  }
+
+  close() {
+    for (const pending of this.pending.values()) {
+      clearTimeout(pending.timeout);
+      pending.reject(new Error('DevTools connection closed'));
+    }
+    this.pending.clear();
+    this.socket.close();
+  }
+}
+
+function child(command, args) {
+  const process = spawn(command, args, { cwd: root, stdio: ['ignore', 'pipe', 'pipe'] });
+  let output = '';
+  for (const stream of [process.stdout, process.stderr]) stream.on('data', data => { output = (output + data).slice(-5000); });
+  process.on('error', error => { output += error.message; });
+  return { process, output: () => output };
+}
+
+async function stop(process) {
+  if (process.exitCode !== null || process.signalCode !== null) return;
+  await new Promise(resolveStop => {
+    const force = setTimeout(() => process.kill('SIGKILL'), 1500);
+    process.once('exit', () => { clearTimeout(force); resolveStop(); });
+    process.kill('SIGTERM');
+  });
+}
+
+test('Sunpatch Garden works in a real browser with mouse and keyboard', { timeout: 60000 }, async (t) => {
+  await mkdir(profile, { recursive: true });
+  // This VM's Chromium requires an explicit GPU-origin policy. An empty allowlist
+  // keeps WebGL disabled everywhere; Sunpatch uses Canvas 2D exclusively.
+  const policy = 'hatch-webgl-allowed-domains-v1\n';
+  const policyPath = resolve(profile, 'webgl-policy.txt');
+  await writeFile(policyPath, policy);
+  const policyHash = createHash('sha256').update(policy).digest('hex');
+  const server = child(process.execPath, ['serve.ts']);
+  const browser = child(browserPath, [
+    '--headless=new', '--no-sandbox', '--disable-dev-shm-usage', '--no-first-run',
+    '--no-default-browser-check', '--disable-background-networking', '--disable-component-update',
+    '--disable-sync', '--disable-extensions', '--metrics-recording-only',
+    `--hatch-webgl-allowed-domains-file=${policyPath}`, `--hatch-webgl-allowed-domains-sha256=${policyHash}`,
+    '--remote-debugging-port=9223', `--user-data-dir=${profile}`, 'about:blank',
+  ]);
+  let cdp;
+  const errors = [];
+  const requests = [];
+  try {
+    await Promise.all([
+      until(async () => (await fetch(origin)).ok, 'the local server').catch(error => { throw new Error(`${error.message}\n${server.output()}`); }),
+      until(async () => (await fetch(`${debugOrigin}/json/version`)).ok, 'Chromium').catch(error => { throw new Error(`${error.message}\n${browser.output()}`); }),
+    ]);
+    const target = await (await fetch(`${debugOrigin}/json/new?about:blank`, { method: 'PUT' })).json();
+    cdp = await CDP.open(target.webSocketDebuggerUrl);
+    cdp.on('Runtime.exceptionThrown', event => errors.push(event.exceptionDetails.exception?.description || event.exceptionDetails.text));
+    cdp.on('Runtime.consoleAPICalled', event => {
+      if (event.type === 'error') errors.push(event.args.map(argument => argument.value || argument.description).join(' '));
+    });
+    cdp.on('Network.requestWillBeSent', event => requests.push(event.request.url));
+    await cdp.send('Page.enable');
+    await cdp.send('Runtime.enable');
+    await cdp.send('Network.enable');
+    await cdp.send('Emulation.setDeviceMetricsOverride', { width: 1440, height: 900, deviceScaleFactor: 1, mobile: false });
+
+    await t.test('fresh game: plant, water, refill, buy, and finish a day', async () => {
+      let state = await cdp.navigate();
+      assert.equal(state.day, 1);
+      assert.equal(state.seed, 7);
+      assert.equal(state.coins, 30);
+      assert.equal(state.beds.length, 24);
+      assert.equal(state.seeds.pea, 4);
+      assert.equal(state.seeds.cob, 2);
+      assert.equal(state.overlay, null);
+      assert.equal(state.beds.filter(bed => bed.crop).length, 0);
+
+      await cdp.key('Digit2');
+      await cdp.click(392, 335);
+      state = await cdp.state();
+      assert.equal(state.beds[0].crop, 'pea');
+      assert.equal(state.seeds.pea, 3);
+      assert.equal(state.selectedTool, 1);
+
+      await cdp.key('Digit1');
+      await cdp.click(392, 335);
+      state = await cdp.state();
+      assert.equal(state.beds[0].moisture, 3);
+      assert.equal(state.water, 5);
+      await cdp.key('KeyR');
+      assert.equal((await cdp.state()).water, 6);
+
+      await cdp.click(359, 821);
+      state = await cdp.state();
+      assert.equal(state.seeds.pea, 4);
+      assert.equal(state.coins, 28);
+      await cdp.click(240, 790, 1); // CDP Alt modifier.
+      state = await cdp.state();
+      assert.equal(state.seeds.pea, 5);
+      assert.equal(state.coins, 26);
+
+      await cdp.key('Space');
+      state = await cdp.state();
+      assert.equal(state.overlay?.type, 'day');
+      assert.equal(state.overlay.grew, 1);
+      assert.equal(state.beds[0].growth, 1);
+      assert.equal(state.overlay.tomorrow, state.weatherSequence[1]);
+      await cdp.key('Space');
+      state = await cdp.state();
+      assert.equal(state.day, 2);
+      assert.equal(state.overlay, null);
+      assert.equal(state.weather, state.weatherSequence[1]);
+    });
+
+    await t.test('all three screenshot scenes are playable, full real gardens', async () => {
+      for (const [scene, day] of [['cover', 9], ['mid', 16], ['late', 24]]) {
+        const state = await cdp.navigate(`?seed=7&shot=${scene}`);
+        assert.equal(state.day, day, scene);
+        assert.equal(state.beds.length, 24, scene);
+        assert.equal(state.beds.filter(bed => bed.crop).length, 24, scene);
+        assert.equal(new Set(state.beds.map(bed => bed.crop)).size, 5, scene);
+        assert.equal(state.selectedTool, 0, scene);
+        assert.equal(state.overlay, null, scene);
+        assert.ok(Object.values(state.harvest).some(amount => amount > 0), scene);
+        if (scene === 'cover') {
+          const capture = await cdp.send('Page.captureScreenshot', { format: 'png' });
+          await writeFile(resolve(root, '.tmp', 'cover-qa.png'), Buffer.from(capture.data, 'base64'));
+        }
+      }
+    });
+
+    await t.test('mature plants harvest and the market sells the full basket', async () => {
+      const initial = await cdp.navigate('?seed=7&shot=cover');
+      assert.equal(initial.beds[0].crop, 'pea');
+      await cdp.key('Digit7');
+      await cdp.click(392, 335);
+      let state = await cdp.state();
+      assert.equal(state.beds[0].crop, null);
+      assert.equal(state.harvest.pea, initial.harvest.pea + 1);
+      const prices = { pea: 5, cob: 14, pepper: 22, melon: 30, root: 48 };
+      const value = Object.entries(state.harvest).reduce((sum, [id, amount]) => sum + amount * prices[id], 0);
+      await cdp.key('KeyM');
+      state = await cdp.state();
+      assert.equal(state.coins, initial.coins + value);
+      assert.ok(Object.values(state.harvest).every(amount => amount === 0));
+    });
+
+    await t.test('weather is seeded and the complete season can restart', async () => {
+      const first = await cdp.navigate('?seed=42');
+      const second = await cdp.navigate('?seed=42');
+      assert.deepEqual(second.weatherSequence, first.weatherSequence);
+      for (let day = 1; day <= 28; day += 1) {
+        await cdp.key('Space');
+        const state = await cdp.state();
+        assert.equal(state.day, day);
+        assert.equal(state.overlay?.type, day === 28 ? 'season' : 'day');
+        if (day < 28) await cdp.key('Space');
+      }
+      const ended = await cdp.state();
+      assert.equal(ended.overlay.score, ended.coins);
+      assert.ok(ended.overlay.rating.length > 0);
+      await cdp.click(720, 640);
+      const restarted = await cdp.state();
+      assert.equal(restarted.day, 1);
+      assert.equal(restarted.seed, 42);
+      assert.equal(restarted.coins, 30);
+      assert.equal(restarted.overlay, null);
+      assert.ok(restarted.beds.every(bed => bed.crop === null));
+      assert.deepEqual(restarted.weatherSequence, first.weatherSequence);
+    });
+
+    await t.test('no runtime errors or external game requests', () => {
+      assert.deepEqual(errors, []);
+      assert.ok(requests.length >= 10, 'the browser recorded module and document loads');
+      assert.deepEqual(requests.filter(url => !url.startsWith(origin + '/') && !url.startsWith('data:') && url !== 'about:blank'), []);
+    });
+  } finally {
+    if (cdp) cdp.close();
+    await Promise.all([stop(browser.process), stop(server.process)]);
+    await rm(profile, { recursive: true, force: true });
+  }
+});
