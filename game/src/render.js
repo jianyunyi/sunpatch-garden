@@ -8,7 +8,7 @@ export const HEIGHT = 900;
 export const COLORS = { paper: '#f8f5e9', ink: '#283e30', green: '#476a43', muted: '#77866c', gold: '#ecc878' };
 export const WORLD = { x: 288, y: 156, w: 832, h: 576, gridX: 341, gridY: 300, bedW: 102, bedH: 72, stepX: 118, stepY: 87, pump: { x: 1025, y: 626, w: 82, h: 94 } };
 const MOISTURE_COLORS = ['#d2b27e', '#a8875e', '#766044', '#493d32'];
-const RAIN_STREAK_COUNT = 142;
+const RAIN_STREAK_COUNT = 100;
 const CROP_ART = Object.freeze({
   pea: { fruit: '#8fce3f', leaf: '#367a49', light: '#65a94f' },
   cob: { fruit: '#ffc83e', leaf: '#438044', light: '#80ad46' },
@@ -317,6 +317,9 @@ function gardenBackdrop(ctx, state, time) {
   for (let n = 0; n < 20; n++) ellipse(ctx, 353 + (n * 79) % 649, 674 + (n * 11) % 34, 2 + n % 2, 1.2, '#c3b58f');
   if (state.weather === 'Rain') {
     ellipse(ctx, 443, 680, 43, 6, '#94b7b34d'); ellipse(ctx, 922, 684, 48, 6, '#94b7b34d');
+    const lantern = ctx.createRadialGradient(682, 690, 8, 682, 690, 90);
+    lantern.addColorStop(0, '#ffca7a55'); lantern.addColorStop(1, '#ffca7a00');
+    ctx.fillStyle = lantern; ctx.fillRect(592, 600, 180, 180);
   }
   // A friendly wooden garden sign.
   line(ctx, [[682, 699], [682, 727]], '#a88b61', 5);
