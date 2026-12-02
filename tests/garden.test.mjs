@@ -225,6 +225,9 @@ test('named screenshot scenes create deterministic gardens that remain playable'
     assert.equal(state.selectedTool, shot === 'market' ? 6 : 0);
     assert.equal(state.beds.filter((bed) => bed.crop).length, 24);
     assert.equal(new Set(state.beds.map((bed) => bed.crop)).size, 5);
+    const basketCount = Object.values(state.harvest).reduce((sum, amount) => sum + amount, 0);
+    assert.equal(state.stats.harvested, state.stats.sold + basketCount, `${shot} accounts for its harvest`);
+    assert.equal(state.stats.planted - state.stats.harvested, 24, `${shot} accounts for its planted beds`);
     assert.deepEqual(state.beds.map(({ plantedAt, ...bed }) => bed), copy.beds.map(({ plantedAt, ...bed }) => bed));
     assert.equal(advanceDay(state).ok, true);
     assert.equal(continueDay(state).ok, true);
@@ -250,6 +253,8 @@ test('named screenshot scenes create deterministic gardens that remain playable'
   const rain = applyScene(createState(7), 'weather');
   assert.equal(rain.weather, 'Rain');
   assert.ok(rain.beds.every(bed => bed.moisture === 3));
+  assert.ok(rain.beds.filter(bed => cropStage(bed) === 3).length >= 10);
   const market = applyScene(createState(7), 'market');
   assert.ok(Object.values(market.harvest).every(amount => amount > 0));
+  assert.ok(market.beds.filter(bed => cropStage(bed) === 3).length >= 16);
 });

@@ -1,13 +1,14 @@
 // Canvas artwork and hit geometry for the garden world.
 import { CROPS, cropById, cropStage } from './crops.js';
 import { plantingPreview } from './garden.js';
+import { mulberry32 } from './state.js';
 
 export const WIDTH = 1440;
 export const HEIGHT = 900;
 export const COLORS = { paper: '#f8f5e9', ink: '#283e30', green: '#476a43', muted: '#77866c', gold: '#ecc878' };
 export const WORLD = { x: 288, y: 156, w: 832, h: 576, gridX: 341, gridY: 300, bedW: 102, bedH: 72, stepX: 118, stepY: 87, pump: { x: 1025, y: 626, w: 82, h: 94 } };
 const MOISTURE_COLORS = ['#d2b27e', '#a8875e', '#766044', '#493d32'];
-const RAIN_STREAK_COUNT = 72;
+const RAIN_STREAK_COUNT = 142;
 const CROP_ART = Object.freeze({
   pea: { fruit: '#8fce3f', leaf: '#367a49', light: '#65a94f' },
   cob: { fruit: '#ffc83e', leaf: '#438044', light: '#80ad46' },
@@ -242,12 +243,56 @@ export function hitBed(x, y) {
 // Test whether a canvas point falls inside the pump's refill area.
 export function hitPump(x, y) { const p = WORLD.pump; return x >= p.x && x <= p.x + p.w && y >= p.y && y <= p.y + p.h; }
 
+// Seeded cottage flowers frame the patch without entering the planting grid.
+function drawBorderFlowers(ctx, seed) {
+  const random = mulberry32(seed ^ 0x5f10ae);
+  const petals = ['#fff4c4', '#efb34f', '#eb967e', '#d1a6d0'];
+  for (let tuft = 0; tuft < 40; tuft++) {
+    const left = tuft < 9, right = tuft >= 9 && tuft < 18;
+    const x = left ? 307 + random() * 10 : right ? 1080 + random() * 13 : 308 + (tuft - 18) * 37;
+    const y = left ? 314 + tuft * 35 : right ? 319 + (tuft - 9) * 36 : 724 + random() * 3;
+    const height = 13 + random() * 12;
+    ellipse(ctx, x, y + 1, 13 + random() * 4, 4, '#8da16835');
+    for (const lean of [-.8, -.3, .3, .8]) leaf(ctx, x, y, 3.5, height * .75, lean, lean < 0 ? '#69905d' : '#8eaa68');
+    for (let stem = 0; stem < 2; stem++) {
+      const fx = x - 5 + stem * 10, fy = y - height + stem * 6;
+      line(ctx, [[fx, y - 1], [fx + 2, fy]], '#618354', 1.5);
+      blossom(ctx, fx + 2, fy, 3 + random() * 1.4, petals[tuft % petals.length]);
+    }
+  }
+}
+
+// Rain crosses the actual plants in two depths, with ripples along the path.
+function drawRainfall(ctx, seed, time) {
+  const random = mulberry32(seed ^ 0x7a1ed);
+  ctx.save(); ctx.beginPath(); ctx.roundRect(WORLD.x, WORLD.y, WORLD.w, WORLD.h, 22); ctx.clip();
+  for (let streak = 0; streak < RAIN_STREAK_COUNT; streak++) {
+    const near = streak % 3 === 0;
+    const x = WORLD.x + random() * WORLD.w;
+    const y = WORLD.y + ((random() * WORLD.h + time * (near ? .17 : .11)) % WORLD.h);
+    const length = near ? 17 + random() * 9 : 9 + random() * 7;
+    line(ctx, [[x, y], [x - length * .3, y + length]], near ? '#d8f1eca6' : '#56899a70', near ? 2 : 1.2);
+  }
+  for (let ripple = 0; ripple < 9; ripple++) {
+    const x = 354 + ripple * 76, y = 677 + (ripple % 3) * 5;
+    const radius = 5 + ((time * .008 + ripple * 3) % 8);
+    ctx.beginPath(); ctx.ellipse(x, y, radius, radius * .28, 0, 0, Math.PI * 2);
+    ctx.strokeStyle = '#e1f1dfb0'; ctx.lineWidth = 1.3; ctx.stroke();
+  }
+  ctx.restore();
+}
+
 function gardenBackdrop(ctx, state, time) {
   ctx.save(); ctx.beginPath(); ctx.roundRect(WORLD.x, WORLD.y, WORLD.w, WORLD.h, 22); ctx.clip();
   const skyTone = state.weather === 'Rain' ? ['#d4e0df', '#b8cbc6'] : state.weather === 'Heatwave' ? ['#f0dfc1', '#e7c79a'] : state.weather === 'Cloudy' ? ['#e3e8df', '#cbd6c6'] : ['#e6edde', '#d4dfbd'];
   const sky = ctx.createLinearGradient(0, WORLD.y, 0, 400); sky.addColorStop(0, skyTone[0]); sky.addColorStop(1, skyTone[1]);
   ctx.fillStyle = sky; ctx.fillRect(WORLD.x, WORLD.y, WORLD.w, WORLD.h);
-  ellipse(ctx, 956, 220, 31, 31, '#f6e4a7');
+  if (state.weather !== 'Rain') {
+    const glow = ctx.createRadialGradient(744, 223, 6, 744, 223, 78);
+    glow.addColorStop(0, '#ffe5a678'); glow.addColorStop(1, '#ffe5a600');
+    ctx.fillStyle = glow; ctx.fillRect(666, 156, 156, 145);
+  }
+  drawWeatherIcon(ctx, state.weather, 744, 223, state.weather === 'Rain' ? 83 : 76, time);
   for (const [x, y, s] of [[459, 217, 1], [824, 202, .7]]) { ellipse(ctx, x, y, 39 * s, 9 * s, '#f7f7eab0'); ellipse(ctx, x - 11 * s, y - 7 * s, 18 * s, 14 * s, '#f7f7eab0'); }
   ellipse(ctx, 429, 321, 286, 89, '#c7d8b1'); ellipse(ctx, 1043, 325, 329, 93, '#bfd1a7'); ellipse(ctx, 713, 333, 265, 81, '#d1deba');
   ctx.fillStyle = '#d6dfbe'; ctx.fillRect(288, 287, 832, 445);
@@ -268,22 +313,16 @@ function gardenBackdrop(ctx, state, time) {
     line(ctx, [[x + 11, 237], [x + 11, 273]], '#d3d2b5', 1);
   }
   ctx.fillStyle = '#4e6a49'; ctx.font = '600 11px ui-sans-serif, system-ui, sans-serif'; ctx.letterSpacing = '2px'; ctx.fillText('YOUR LITTLE CORNER OF THE WORLD', 314, 187); ctx.letterSpacing = '0px';
-  // Tiny border flowers and pebbles have fixed positions, never random render state.
-  for (let n = 0; n < 16; n++) {
-    const x = 300 + (n * 51.2) % 815, y = n % 2 ? 720 : 661;
-    line(ctx, [[x, y + 6], [x, y - 1]], '#8fa16d', 1.5);
-    for (let p = 0; p < 5; p++) ellipse(ctx, x + Math.cos(p * Math.PI * .4) * 3, y - 3 + Math.sin(p * Math.PI * .4) * 3, 2.3, 2.3, n % 3 ? '#f6e9b0' : '#e8b5a3');
-    ellipse(ctx, x, y - 3, 1.7, 1.7, '#d0ad5d');
-  }
+  drawBorderFlowers(ctx, state.seed);
   for (let n = 0; n < 20; n++) ellipse(ctx, 353 + (n * 79) % 649, 674 + (n * 11) % 34, 2 + n % 2, 1.2, '#c3b58f');
+  if (state.weather === 'Rain') {
+    ellipse(ctx, 443, 680, 43, 6, '#94b7b34d'); ellipse(ctx, 922, 684, 48, 6, '#94b7b34d');
+  }
   // A friendly wooden garden sign.
   line(ctx, [[682, 699], [682, 727]], '#a88b61', 5);
   roundRect(ctx, 612, 673, 140, 32, 7, '#f4eccf', '#b8a67a');
   ctx.fillStyle = '#687851'; ctx.font = 'italic 19px Georgia, serif'; ctx.textAlign = 'center'; ctx.fillText('sunpatch', 682, 695); ctx.textAlign = 'left';
-  if (state.weather === 'Rain') {
-    ctx.strokeStyle = '#568e9c70'; ctx.lineWidth = 1.8;
-    for (let i = 0; i < RAIN_STREAK_COUNT; i++) { const x = 300 + (i * 73.7) % 810, y = 202 + ((i * 59.9 + time * .09) % 500); ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x - 4, y + 13); ctx.stroke(); }
-  } else if (state.weather === 'Heatwave') {
+  if (state.weather === 'Heatwave') {
     ctx.strokeStyle = '#d28a5860'; ctx.lineWidth = 2;
     for (let i = 0; i < 5; i++) { const x = 685 + i * 56, y = 218 + (i % 2) * 10; ctx.beginPath(); ctx.moveTo(x, y + 14); ctx.bezierCurveTo(x - 8, y + 5, x + 8, y - 3, x, y - 12); ctx.stroke(); }
   }
@@ -307,9 +346,11 @@ function drawWeatherBanner(ctx, state) {
 
 function drawBed(ctx, bed, index, state, time, hovered) {
   const b = bedRect(index), soil = MOISTURE_COLORS[bed.moisture];
+  const crop = cropById(bed.crop), stage = crop ? cropStage(bed) : 0;
   ellipse(ctx, b.x + b.w / 2, b.y + b.h + 3, b.w / 2 + 3, 8, '#8e805023');
   roundRect(ctx, b.x - 3, b.y + 1, b.w + 6, b.h + 5, 13, '#9c8058');
-  roundRect(ctx, b.x, b.y, b.w, b.h, 11, soil, '#886d4f');
+  ctx.lineWidth = 1.3;
+  roundRect(ctx, b.x, b.y, b.w, b.h, 11, soil, stage === 3 ? '#d8b663' : '#886d4f');
   ctx.save(); ctx.beginPath(); ctx.roundRect(b.x, b.y, b.w, b.h, 11); ctx.clip();
   for (let row = 0; row < 3; row++) {
     ctx.strokeStyle = '#4a3e2b13'; ctx.lineWidth = 2;
@@ -317,9 +358,8 @@ function drawBed(ctx, bed, index, state, time, hovered) {
   }
   for (let n = 0; n < 9; n++) ellipse(ctx, b.x + 11 + (n * 19 + index * 3) % 82, b.y + 10 + (n * 17) % 48, 1.3, .8, n % 2 ? '#e1c59045' : '#493d2d35');
   ctx.restore();
-  const crop = cropById(bed.crop);
   if (crop) {
-    const stage = cropStage(bed);
+    if (stage === 3) ellipse(ctx, b.x + b.w / 2, b.y + 31, 39, 27, '#ffe4a117');
     ellipse(ctx, b.x + b.w / 2, b.y + 45, stage >= 2 ? 27 : 15, 7, '#292f2428');
     const effect = state.effects.find((e) => e.index === index && e.type === 'plant');
     const pop = effect ? 1 + Math.sin(Math.min(1, (time - effect.born) / 400) * Math.PI) * .16 : 1;
@@ -327,7 +367,9 @@ function drawBed(ctx, bed, index, state, time, hovered) {
     if (stage === 3) {
       ellipse(ctx, b.x + b.w - 9, b.y + 4, 8.5, 8.5, '#f7ebba');
       line(ctx, [[b.x + b.w - 13, b.y + 4], [b.x + b.w - 10, b.y + 7], [b.x + b.w - 5, b.y + 1]], '#657c43', 1.8);
-      if (Math.sin(time * .002 + index * 2) > .84) star(ctx, b.x + 22, b.y + 2, 4, '#f9e7a3', time * .0002);
+      const glint = 4.5 + Math.sin(time * .002 + index * 2) * .7;
+      star(ctx, b.x + 16, b.y + 12, glint, '#fff1a9', .15);
+      star(ctx, b.x + b.w - 17, b.y + 36, 3, '#fff9d2', .35);
     } else if (bed.moisture === 0) droplet(ctx, b.x + b.w - 11, b.y + 11, 3.6, '#f5d3ac');
   } else {
     ctx.fillStyle = '#ffffff28'; ctx.font = '20px Georgia, serif'; ctx.textAlign = 'center'; ctx.fillText('+', b.x + b.w / 2, b.y + 42); ctx.textAlign = 'left';
@@ -375,6 +417,7 @@ export function drawWorld(ctx, state, time, hoverBed = -1) {
   state.beds.forEach((bed, index) => drawBed(ctx, bed, index, state, time, hoverBed === index));
   drawGardener(ctx, state, time);
   drawPump(ctx, hitPump(state.pointer.x, state.pointer.y) && !state.overlay);
+  if (state.weather === 'Rain') drawRainfall(ctx, state.seed, time);
   // Two butterflies float around the borders without concealing beds.
   for (let i = 0; i < 2; i++) {
     const x = 1090 - i * 730 + Math.sin(time * .00055 + i) * 12, y = 351 + i * 82 + Math.cos(time * .001 + i) * 13;
