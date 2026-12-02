@@ -87,10 +87,23 @@ class CDP {
     return this.evaluate('window.sunpatch?.getState()');
   }
 
+  async capture(name) {
+    await this.evaluate('new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)))');
+    const capture = await this.send('Page.captureScreenshot', { format: 'png' });
+    await writeFile(resolve(root, '.tmp', `${name}-qa.png`), Buffer.from(capture.data, 'base64'));
+  }
+
   async navigate(query = '') {
     const url = `${origin}/${query}`;
     await this.send('Page.navigate', { url });
-    await until(async () => this.evaluate(`document.URL === ${JSON.stringify(url)} && document.readyState === "complete" && Boolean(window.sunpatch?.getState)`), 'the playable game');
+    try {
+      await until(async () => this.evaluate(`document.URL === ${JSON.stringify(url)} && document.readyState === "complete" && Boolean(window.sunpatch?.getState)`), 'the playable game', 3500);
+    } catch (error) {
+      const details = await this.evaluate('({url:document.URL,ready:document.readyState,title:document.title,sunpatch:typeof window.sunpatch,body:document.body?.innerText,html:document.documentElement.outerHTML.slice(0,1500)})');
+      const capture = await this.send('Page.captureScreenshot', { format: 'png' });
+      await writeFile(resolve(root, '.tmp', 'boot-failure.png'), Buffer.from(capture.data, 'base64'));
+      throw new Error(`${error.message}\n${JSON.stringify(details)}`);
+    }
     // A frame verifies that the drawing loop actually runs after module startup.
     await this.evaluate('new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)))');
     return this.state();
@@ -120,8 +133,8 @@ class CDP {
   }
 }
 
-function child(command, args) {
-  const process = spawn(command, args, { cwd: root, stdio: ['ignore', 'pipe', 'pipe'] });
+function child(command, args, env = {}) {
+  const process = spawn(command, args, { cwd: root, env: { ...globalThis.process.env, ...env }, stdio: ['ignore', 'pipe', 'pipe'] });
   let output = '';
   for (const stream of [process.stdout, process.stderr]) stream.on('data', data => { output = (output + data).slice(-5000); });
   process.on('error', error => { output += error.message; });
@@ -139,6 +152,7 @@ async function stop(process) {
 
 test('Sunpatch Garden works in a real browser with mouse and keyboard', { timeout: 60000 }, async (t) => {
   await mkdir(profile, { recursive: true });
+  await Promise.all(['home', 'config', 'cache'].map(directory => mkdir(resolve(profile, directory), { recursive: true })));
   // This VM's Chromium requires an explicit GPU-origin policy. An empty allowlist
   // keeps WebGL disabled everywhere; Sunpatch uses Canvas 2D exclusively.
   const policy = 'hatch-webgl-allowed-domains-v1\n';
@@ -151,8 +165,8 @@ test('Sunpatch Garden works in a real browser with mouse and keyboard', { timeou
     '--no-default-browser-check', '--disable-background-networking', '--disable-component-update',
     '--disable-sync', '--disable-extensions', '--metrics-recording-only',
     `--hatch-webgl-allowed-domains-file=${policyPath}`, `--hatch-webgl-allowed-domains-sha256=${policyHash}`,
-    '--remote-debugging-port=9223', `--user-data-dir=${profile}`, 'about:blank',
-  ]);
+    '--remote-debugging-port=9223', `--user-data-dir=${profile}`, origin,
+  ], { HOME: resolve(profile, 'home'), XDG_CONFIG_HOME: resolve(profile, 'config'), XDG_CACHE_HOME: resolve(profile, 'cache') });
   let cdp;
   const errors = [];
   const requests = [];
@@ -161,16 +175,35 @@ test('Sunpatch Garden works in a real browser with mouse and keyboard', { timeou
       until(async () => (await fetch(origin)).ok, 'the local server').catch(error => { throw new Error(`${error.message}\n${server.output()}`); }),
       until(async () => (await fetch(`${debugOrigin}/json/version`)).ok, 'Chromium').catch(error => { throw new Error(`${error.message}\n${browser.output()}`); }),
     ]);
-    const target = await (await fetch(`${debugOrigin}/json/new?about:blank`, { method: 'PUT' })).json();
+    const targets = await (await fetch(`${debugOrigin}/json/list`)).json();
+    const target = targets.find(item => item.type === 'page' && item.url.startsWith(origin));
+    assert.ok(target, 'Chromium opened the local application');
     cdp = await CDP.open(target.webSocketDebuggerUrl);
     cdp.on('Runtime.exceptionThrown', event => errors.push(event.exceptionDetails.exception?.description || event.exceptionDetails.text));
     cdp.on('Runtime.consoleAPICalled', event => {
       if (event.type === 'error') errors.push(event.args.map(argument => argument.value || argument.description).join(' '));
     });
     cdp.on('Network.requestWillBeSent', event => requests.push(event.request.url));
+    // This VM's browser blocks direct loopback navigation. Bridge only this
+    // exact test origin through the Node static server, preserving the real
+    // HTML, modules, canvas renderer, DOM events, and in-memory game state.
+    cdp.on('Fetch.requestPaused', event => {
+      (async () => {
+        assert.ok(event.request.url.startsWith(origin + '/'));
+        const response = await fetch(event.request.url, { redirect: 'error' });
+        const body = Buffer.from(await response.arrayBuffer()).toString('base64');
+        await cdp.send('Fetch.fulfillRequest', {
+          requestId: event.requestId,
+          responseCode: response.status,
+          responseHeaders: Array.from(response.headers, ([name, value]) => ({ name, value })),
+          body,
+        });
+      })().catch(error => errors.push(`Local test bridge: ${error.message}`));
+    });
     await cdp.send('Page.enable');
     await cdp.send('Runtime.enable');
     await cdp.send('Network.enable');
+    await cdp.send('Fetch.enable', { patterns: [{ urlPattern: `${origin}/*`, requestStage: 'Request' }] });
     await cdp.send('Emulation.setDeviceMetricsOverride', { width: 1440, height: 900, deviceScaleFactor: 1, mobile: false });
 
     await t.test('fresh game: plant, water, refill, buy, and finish a day', async () => {
@@ -198,6 +231,10 @@ test('Sunpatch Garden works in a real browser with mouse and keyboard', { timeou
       assert.equal(state.water, 5);
       await cdp.key('KeyR');
       assert.equal((await cdp.state()).water, 6);
+      await cdp.click(510, 335);
+      assert.equal((await cdp.state()).water, 5);
+      await cdp.click(1063, 668);
+      assert.equal((await cdp.state()).water, 6);
 
       await cdp.click(359, 821);
       state = await cdp.state();
@@ -214,6 +251,7 @@ test('Sunpatch Garden works in a real browser with mouse and keyboard', { timeou
       assert.equal(state.overlay.grew, 1);
       assert.equal(state.beds[0].growth, 1);
       assert.equal(state.overlay.tomorrow, state.weatherSequence[1]);
+      await cdp.capture('summary');
       await cdp.key('Space');
       state = await cdp.state();
       assert.equal(state.day, 2);
@@ -231,10 +269,7 @@ test('Sunpatch Garden works in a real browser with mouse and keyboard', { timeou
         assert.equal(state.selectedTool, 0, scene);
         assert.equal(state.overlay, null, scene);
         assert.ok(Object.values(state.harvest).some(amount => amount > 0), scene);
-        if (scene === 'cover') {
-          const capture = await cdp.send('Page.captureScreenshot', { format: 'png' });
-          await writeFile(resolve(root, '.tmp', 'cover-qa.png'), Buffer.from(capture.data, 'base64'));
-        }
+        await cdp.capture(scene);
       }
     });
 
@@ -268,6 +303,7 @@ test('Sunpatch Garden works in a real browser with mouse and keyboard', { timeou
       const ended = await cdp.state();
       assert.equal(ended.overlay.score, ended.coins);
       assert.ok(ended.overlay.rating.length > 0);
+      await cdp.capture('season');
       await cdp.click(720, 640);
       const restarted = await cdp.state();
       assert.equal(restarted.day, 1);
@@ -278,6 +314,19 @@ test('Sunpatch Garden works in a real browser with mouse and keyboard', { timeou
       assert.deepEqual(restarted.weatherSequence, first.weatherSequence);
     });
 
+    await t.test('letterboxing and high-density resizing preserve mouse coordinates', async () => {
+      await cdp.send('Emulation.setDeviceMetricsOverride', { width: 1000, height: 700, deviceScaleFactor: 2, mobile: false });
+      await cdp.navigate();
+      assert.deepEqual(await cdp.evaluate('({width:document.querySelector("canvas").width,height:document.querySelector("canvas").height})'), { width: 2000, height: 1400 });
+      await cdp.key('Digit2');
+      await cdp.click(392 * 1000 / 1440, 37.5 + 335 * 1000 / 1440);
+      const state = await cdp.state();
+      assert.equal(state.beds[0].crop, 'pea');
+      assert.equal(state.seeds.pea, 3);
+      await cdp.capture('compact');
+      await cdp.send('Emulation.setDeviceMetricsOverride', { width: 1440, height: 900, deviceScaleFactor: 1, mobile: false });
+    });
+
     await t.test('no runtime errors or external game requests', () => {
       assert.deepEqual(errors, []);
       assert.ok(requests.length >= 10, 'the browser recorded module and document loads');
@@ -286,6 +335,6 @@ test('Sunpatch Garden works in a real browser with mouse and keyboard', { timeou
   } finally {
     if (cdp) cdp.close();
     await Promise.all([stop(browser.process), stop(server.process)]);
-    await rm(profile, { recursive: true, force: true });
+    await rm(profile, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
   }
 });
