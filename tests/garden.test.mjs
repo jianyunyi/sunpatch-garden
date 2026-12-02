@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { CROPS, cropStage } from '../game/src/crops.js';
 import { createState, mulberry32 } from '../game/src/state.js';
-import { plant, water, refill, harvest, buy, sell, advanceDay, continueDay, finishSeason, harvestValue, score } from '../game/src/garden.js';
+import { plant, water, refill, harvest, buy, sell, advanceDay, continueDay, finishSeason, plantingPreview, harvestValue, score } from '../game/src/garden.js';
 import { applyScene } from '../game/src/scenes.js';
 
 function sunnyGarden() {
@@ -159,6 +159,25 @@ test('crop stage silhouettes follow growth and ignore elapsed wall time', () => 
     assert.equal(cropStage(bed), 3, `${crop.name} is visibly ripe`);
   }
   assert.equal(cropStage({ crop: null, growth: 0, moisture: 0 }), 0);
+});
+
+test('plant preview reports crop nights, net coins, and final-harvest deadlines', () => {
+  const state = sunnyGarden();
+  assert.deepEqual(plantingPreview(state, 'root'), {
+    cropId: 'root', seedCost: 14, saleValue: 48, netCoins: 34,
+    nightsNeeded: 8, nightsRemaining: 8, nightsAvailable: 28,
+    canFinish: true, tooLate: false,
+  });
+  state.day = 21;
+  assert.equal(plantingPreview(state, 'root').canFinish, true);
+  state.day = 22;
+  assert.equal(plantingPreview(state, 'root').tooLate, true);
+  assert.equal(plantingPreview(state, 'pepper').canFinish, true);
+  state.beds[0] = { crop: 'pea', growth: 1, moisture: 2 };
+  assert.equal(plantingPreview(state, 'pea', 0).nightsRemaining, 1);
+  state.phase = 'final-harvest';
+  assert.equal(plantingPreview(state, 'pea').tooLate, true);
+  assert.equal(plantingPreview(state, 'missing'), null);
 });
 
 test('final-night crops remain harvestable and sellable before score lock', () => {

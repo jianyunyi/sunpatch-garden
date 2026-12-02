@@ -85,6 +85,28 @@ export function score(state) {
   return state.coins + harvestValue(state);
 }
 
+// Compare a crop's growing time and one-seed return with the season deadline.
+export function plantingPreview(state, cropId, bedIndex = null) {
+  const crop = cropById(cropId);
+  if (!crop) return null;
+  const bed = Number.isInteger(bedIndex) ? getBed(state, bedIndex) : null;
+  const plantedCrop = cropById(bed?.crop);
+  const nightsRemaining = plantedCrop?.id === crop.id ? Math.max(0, crop.days - bed.growth) : crop.days;
+  const nightsAvailable = state.phase === 'growing' ? Math.max(0, DAYS - state.day + 1) : 0;
+  const canFinish = state.phase === 'growing' && nightsRemaining <= nightsAvailable;
+  return {
+    cropId: crop.id,
+    seedCost: crop.seedPrice,
+    saleValue: crop.sellPrice,
+    netCoins: crop.sellPrice - crop.seedPrice,
+    nightsNeeded: crop.days,
+    nightsRemaining,
+    nightsAvailable,
+    canFinish,
+    tooLate: !canFinish,
+  };
+}
+
 // Sell all basket produce and add its value to the coin total.
 export function sell(state) {
   if (locked(state)) return fail('Continue to return to your garden.');

@@ -1,6 +1,6 @@
 // Canvas HUD, inventory, season calendar, and overlay interaction geometry.
 import { CROPS, cropById } from './crops.js';
-import { harvestValue } from './garden.js';
+import { harvestValue, plantingPreview } from './garden.js';
 import { roundRect, drawCrop, drawWeatherIcon, drawToolIcon } from './render.js';
 
 const C = { ink: '#283e30', muted: '#7b8872', green: '#476a43', paper: '#f8f5e9', line: '#dedfcd', white: '#fffdf5', gold: '#ecc878', soft: '#eef0df' };
@@ -118,10 +118,11 @@ function leftRail(ctx, state, time) {
     label(ctx, 'Look for a golden sparkle.', 146, 510, 12, C.muted, 'sans-serif', '400', 'center');
     label(ctx, 'Pick ripe crops into your basket.', 146, 532, 11, C.muted, 'sans-serif', '400', 'center');
   } else {
-    label(ctx, `${crop.days} growing days · sells for ${crop.sellPrice}`, 146, 506, 12, C.muted, 'sans-serif', '400', 'center');
-    label(ctx, 'PREFERRED MOISTURE', 64, 536, 9, C.muted, 'sans-serif', '600');
-    for (let i = 0; i < 3; i++) drop(ctx, 188 + i * 14, 532, 4, i < crop.thirst ? '#7eabb0' : '#dde4d9');
-    label(ctx, 'Click an empty bed to plant.', 146, 554, 11, C.muted, 'sans-serif', '400', 'center');
+    const preview = plantingPreview(state, crop.id);
+    label(ctx, `${preview.nightsNeeded} nights · buy ${preview.seedCost}`, 146, 506, 13, '#3e5d42', 'sans-serif', '700', 'center');
+    label(ctx, `Sell ${preview.saleValue} · net +${preview.netCoins} coins`, 146, 527, 12, '#3e5d42', 'sans-serif', '600', 'center');
+    label(ctx, preview.tooLate ? 'Too late this season' : 'If watered each night', 146, 547, 11, preview.tooLate ? '#a34e37' : C.muted, 'sans-serif', preview.tooLate ? '700' : '400', 'center');
+    label(ctx, 'Click an empty bed to plant.', 146, 562, 10, C.muted, 'sans-serif', '400', 'center');
   }
 
   card(ctx, 30, 585, 232, 147, '#edf0df');

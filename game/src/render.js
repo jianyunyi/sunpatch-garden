@@ -1,5 +1,6 @@
 // Canvas artwork and hit geometry for the garden world.
 import { CROPS, cropById, cropStage } from './crops.js';
+import { plantingPreview } from './garden.js';
 
 export const WIDTH = 1440;
 export const HEIGHT = 900;
@@ -372,7 +373,8 @@ export function drawBedTooltip(ctx, state, index) {
   roundRect(ctx, x, top, 184, 58, 10, '#fffdf2', '#e1ddc8'); ctx.shadowColor = 'transparent';
   ctx.fillStyle = '#344a36'; ctx.font = '600 12px ui-sans-serif, system-ui, sans-serif'; ctx.fillText(crop ? crop.name : 'A little possibility', x + 12, top + 20);
   ctx.fillStyle = '#7b856d'; ctx.font = '11px ui-sans-serif, system-ui, sans-serif';
-  let detail = crop ? bed.growth >= crop.days ? `Ready to harvest · sells ${crop.sellPrice}` : `${crop.days - bed.growth} growing days · ${bed.moisture}/3 water` : `${bed.moisture}/3 water · choose a seed`;
+  const preview = crop ? plantingPreview(state, crop.id, index) : null;
+  let detail = crop ? bed.growth >= crop.days ? `Ready to harvest · sells ${crop.sellPrice}` : `${preview.nightsRemaining} nights left · water ${bed.moisture}/3` : `${bed.moisture}/3 water · choose a seed`;
   ctx.fillText(detail, x + 12, top + 40); ctx.restore();
 }
 
