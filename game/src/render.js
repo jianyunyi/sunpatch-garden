@@ -156,7 +156,15 @@ export function drawWeatherIcon(ctx, weather, x, y, size, time = 0) {
 }
 
 export function drawToolIcon(ctx, index, x, y, size, time = 0) {
-  if (index >= 1 && index <= 5) { drawCrop(ctx, CROPS[index - 1].id, 3, x, y + size * .35, size * .8, time); return; }
+  if (index >= 1 && index <= 5) {
+    const crop = CROPS[index - 1];
+    ctx.save(); ctx.translate(x, y); ctx.rotate(-.08);
+    roundRect(ctx, -size * .34, -size * .47, size * .68, size * .94, size * .08, '#f3e7c8', '#c9b993');
+    roundRect(ctx, -size * .34, -size * .47, size * .68, size * .17, size * .04, crop.color);
+    line(ctx, [[-size * .24, size * .37], [size * .24, size * .37]], '#c9b993', .8);
+    drawCrop(ctx, crop.id, 3, 0, size * .23, size * .49, time);
+    ctx.restore(); return;
+  }
   ctx.save(); ctx.translate(x, y); ctx.scale(size / 48, size / 48);
   if (index === 0) {
     ctx.strokeStyle = '#557a75'; ctx.lineWidth = 4; ctx.beginPath(); ctx.ellipse(13, -3, 11, 12, .1, 0, Math.PI * 2); ctx.stroke();
