@@ -59,7 +59,7 @@ function button(ctx, rect, text, hover, dark = true, disabled = false) {
 
 function calendar(ctx, state) {
   smallCaps(ctx, 'THE SUNPATCH SEASON', 364, 43);
-  label(ctx, `Day ${state.day} of 28`, 1108, 46, 19, C.ink, 'Georgia', '700', 'right');
+  label(ctx, `Day ${state.day} / 28`, 1108, 47, 25, '#20382a', 'Georgia', '700', 'right');
   for (let i = 0; i < 28; i++) {
     const x = 373 + i * 26.65;
     const today = i === state.day - 1;
@@ -111,7 +111,7 @@ function leftRail(ctx, state, time) {
   label(ctx, name, 146, 479, 20, C.ink, 'Georgia', '700', 'center');
   if (state.selectedTool === 0) {
     for (let i = 0; i < 6; i++) drop(ctx, 101 + i * 18, 500, 5, i < state.water ? '#7eabb0' : '#dde4d9');
-    label(ctx, `${state.water} of 6 charges · R to refill`, 146, 531, 12, C.muted, 'sans-serif', '400', 'center');
+    label(ctx, `${state.water} / 6 CHARGES · R REFILL`, 146, 531, 15, '#344f3b', 'sans-serif', '700', 'center');
     label(ctx, 'Click a bed to give it a drink.', 146, 550, 11, C.muted, 'sans-serif', '400', 'center');
   } else if (state.selectedTool === 6) {
     label(ctx, 'Look for a golden sparkle.', 146, 510, 12, C.muted, 'sans-serif', '400', 'center');
@@ -124,24 +124,21 @@ function leftRail(ctx, state, time) {
   }
 
   card(ctx, 30, 585, 232, 147, '#edf0df');
-  smallCaps(ctx, 'THE GARDENER’S NOTE', 50, 612);
-  const notes = state.day === 28
-    ? ['Harvest before the final sunset.', 'Only coins and basket value', 'count toward your season score.']
-    : state.weather === 'Heatwave'
-      ? ['A warm one! Soil loses two', 'moisture tonight. A full can', 'makes a happy garden.']
-      : state.weather === 'Rain'
-        ? ['A little help from the clouds.', 'Every bed has gained two', 'moisture. Enjoy the drizzle.']
-        : ['Darker soil holds more water.', 'A moist bed grows overnight.', 'Ripe crops wait patiently.'];
-  notes.forEach((text, i) => label(ctx, text, 50, 641 + i * 19, 12, '#6d7c61'));
-  line(ctx, 50, 702, 123, 702, '#ced6bb');
-  label(ctx, 'slow days, good things', 139, 706, 10, '#8b967d', 'Georgia', '400', 'center');
+  smallCaps(ctx, 'SEASON STATS', 50, 612);
+  const stats = [['PLANTED', state.stats.planted], ['HARVESTED', state.stats.harvested], ['SOLD', state.stats.sold]];
+  stats.forEach(([name, value], index) => {
+    const y = 646 + index * 25;
+    label(ctx, name, 50, y, 12, '#53684b', 'sans-serif', '700');
+    label(ctx, `${value}`, 240, y + 1, 17, '#263e30', 'Georgia', '700', 'right');
+  });
+  line(ctx, 50, 718, 242, 718, '#ced6bb');
 }
 
 function rightRail(ctx, state, time, hover) {
   card(ctx, 1150, 156, 260, 76, C.green);
   coin(ctx, 1181, 193, 27);
   smallCaps(ctx, 'YOUR COINS', 1206, 181, '#dce7ca');
-  label(ctx, `${state.coins}`, 1206, 211, 29, '#fffdf1', 'Georgia', '700');
+  label(ctx, `${state.coins}`, 1206, 213, 35, '#ffffff', 'Georgia', '700');
   label(ctx, 'a little seed money', 1390, 181, 10, '#d3dfc3', 'Georgia', '400', 'right');
 
   card(ctx, 1150, 250, 260, 326);
@@ -151,8 +148,8 @@ function rightRail(ctx, state, time, hover) {
     const crop = CROPS[i];
     const y = 336 + i * 33;
     drawCrop(ctx, crop.id, 3, 1184, y + 9, 24, time);
-    label(ctx, crop.name, 1210, y + 2, 12, C.ink);
-    label(ctx, `× ${state.harvest[crop.id]}`, 1389, y + 2, 13, state.harvest[crop.id] ? C.green : '#b2b8a5', 'sans-serif', '600', 'right');
+    label(ctx, crop.name, 1210, y + 2, 14, '#263d2e', 'sans-serif', '600');
+    label(ctx, `× ${state.harvest[crop.id]}`, 1389, y + 3, 16, state.harvest[crop.id] ? '#315b37' : '#7c8875', 'sans-serif', '700', 'right');
   }
   line(ctx, 1170, 484, 1390, 484);
   label(ctx, 'Basket value', 1170, 507, 12, C.muted);
@@ -187,13 +184,13 @@ function toolbar(ctx, state, time, hover) {
     label(ctx, `${index + 1}`, x + w - 17.5, 789, 9, C.green, 'sans-serif', '700', 'center');
     drawToolIcon(ctx, index, x + 34, 828, 35, time);
     if (index === 0) {
-      label(ctx, `${state.water}/6`, x + 65, 820, 20, C.green, 'Georgia', '700');
+      label(ctx, `${state.water}/6`, x + 65, 822, 24, '#315b37', 'Georgia', '700');
       label(ctx, 'R · refill', x + 65, 843, 10, C.muted);
     } else if (index === 6) {
       label(ctx, 'Pick ripe crops', x + 59, 822, 11, C.muted);
       label(ctx, 'into your basket', x + 59, 842, 10, C.muted);
     } else {
-      label(ctx, `× ${state.seeds[crop.id]}`, x + 61, 824, 20, C.green, 'Georgia', '700');
+      label(ctx, `× ${state.seeds[crop.id]}`, x + 61, 825, 25, '#315b37', 'Georgia', '700');
       label(ctx, `${crop.days}d · ${crop.sellPrice}c sale`, x + 61, 844, 10, C.muted);
       const buy = { x: x + w - 70, y: 807, w: 57, h: 29 };
       const canBuy = state.coins >= crop.seedPrice;

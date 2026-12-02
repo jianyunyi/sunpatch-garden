@@ -201,7 +201,8 @@ export function hitPump(x, y) { const p = WORLD.pump; return x >= p.x && x <= p.
 
 function gardenBackdrop(ctx, state, time) {
   ctx.save(); ctx.beginPath(); ctx.roundRect(WORLD.x, WORLD.y, WORLD.w, WORLD.h, 22); ctx.clip();
-  const sky = ctx.createLinearGradient(0, WORLD.y, 0, 400); sky.addColorStop(0, '#e6edde'); sky.addColorStop(1, '#d4dfbd');
+  const skyTone = state.weather === 'Rain' ? ['#d4e0df', '#b8cbc6'] : state.weather === 'Heatwave' ? ['#f0dfc1', '#e7c79a'] : state.weather === 'Cloudy' ? ['#e3e8df', '#cbd6c6'] : ['#e6edde', '#d4dfbd'];
+  const sky = ctx.createLinearGradient(0, WORLD.y, 0, 400); sky.addColorStop(0, skyTone[0]); sky.addColorStop(1, skyTone[1]);
   ctx.fillStyle = sky; ctx.fillRect(WORLD.x, WORLD.y, WORLD.w, WORLD.h);
   ellipse(ctx, 956, 220, 31, 31, '#f6e4a7');
   for (const [x, y, s] of [[459, 217, 1], [824, 202, .7]]) { ellipse(ctx, x, y, 39 * s, 9 * s, '#f7f7eab0'); ellipse(ctx, x - 11 * s, y - 7 * s, 18 * s, 14 * s, '#f7f7eab0'); }
@@ -237,10 +238,28 @@ function gardenBackdrop(ctx, state, time) {
   roundRect(ctx, 612, 673, 140, 32, 7, '#f4eccf', '#b8a67a');
   ctx.fillStyle = '#687851'; ctx.font = 'italic 19px Georgia, serif'; ctx.textAlign = 'center'; ctx.fillText('sunpatch', 682, 695); ctx.textAlign = 'left';
   if (state.weather === 'Rain') {
-    ctx.strokeStyle = '#85aab24d'; ctx.lineWidth = 1.5;
-    for (let i = 0; i < 50; i++) { const x = 300 + (i * 73.7) % 810, y = 202 + ((i * 59.9 + time * .09) % 500); ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x - 4, y + 11); ctx.stroke(); }
+    ctx.strokeStyle = '#568e9c70'; ctx.lineWidth = 1.8;
+    for (let i = 0; i < 72; i++) { const x = 300 + (i * 73.7) % 810, y = 202 + ((i * 59.9 + time * .09) % 500); ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x - 4, y + 13); ctx.stroke(); }
+  } else if (state.weather === 'Heatwave') {
+    ctx.strokeStyle = '#d28a5860'; ctx.lineWidth = 2;
+    for (let i = 0; i < 5; i++) { const x = 685 + i * 56, y = 218 + (i % 2) * 10; ctx.beginPath(); ctx.moveTo(x, y + 14); ctx.bezierCurveTo(x - 8, y + 5, x + 8, y - 3, x, y - 12); ctx.stroke(); }
   }
   ctx.restore();
+}
+
+function drawWeatherBanner(ctx, state) {
+  const banner = state.weather === 'Rain'
+    ? { text: 'RAIN DAY · +2 SOIL MOISTURE', fill: '#d9e9e9', ink: '#345f68' }
+    : state.weather === 'Heatwave'
+      ? { text: 'HEATWAVE · SOIL −2 TONIGHT', fill: '#f4dfbd', ink: '#83543b' }
+      : state.weather === 'Cloudy'
+        ? { text: 'CLOUDY · A SOFT GROWING DAY', fill: '#e5e9de', ink: '#51685c' }
+        : { text: 'SUNNY · GOOD GROWING WEATHER', fill: '#f4ebca', ink: '#74602f' };
+  roundRect(ctx, 799, 169, 292, 34, 11, '#344a3618');
+  roundRect(ctx, 799, 166, 292, 34, 11, banner.fill, '#ffffffaa');
+  ctx.fillStyle = banner.ink;
+  ctx.font = '700 13px ui-sans-serif, system-ui, sans-serif';
+  ctx.textAlign = 'center'; ctx.fillText(banner.text, 945, 188); ctx.textAlign = 'left';
 }
 
 function drawBed(ctx, bed, index, state, time, hovered) {
@@ -308,6 +327,7 @@ function drawGardener(ctx, state, time) {
 
 export function drawWorld(ctx, state, time, hoverBed = -1) {
   gardenBackdrop(ctx, state, time);
+  drawWeatherBanner(ctx, state);
   state.beds.forEach((bed, index) => drawBed(ctx, bed, index, state, time, hoverBed === index));
   drawGardener(ctx, state, time);
   drawPump(ctx, hitPump(state.pointer.x, state.pointer.y) && !state.overlay);
