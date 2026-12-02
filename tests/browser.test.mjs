@@ -13,6 +13,7 @@ const origin = 'http://127.0.0.1:8080';
 const debugOrigin = 'http://127.0.0.1:9223';
 const profile = resolve(root, '.tmp', `browser-profile-${process.pid}`);
 const browserPath = process.env.CHROMIUM_PATH || '/opt/meta-chromium/chrome';
+const captureSubmissionShots = process.env.SUNPATCH_CAPTURE_SCREENSHOTS === '1';
 
 async function until(check, description, timeout = 10000) {
   const deadline = Date.now() + timeout;
@@ -277,7 +278,7 @@ test('Sunpatch Garden works in a real browser with mouse and keyboard', { timeou
             const days = { pea: 2, cob: 4, pepper: 5, melon: 6, root: 8 }[bed.crop];
             return bed.growth >= days ? stage === 3 : bed.growth <= 0 ? stage === 0 : bed.growth / days < 0.4 ? stage === 1 : stage === 2;
           }).length >= 4));
-          await cdp.capture(scene, { filename: '1-cover.jpg', format: 'jpeg' });
+          await cdp.capture(scene, captureSubmissionShots ? { filename: '1-cover.jpg', format: 'jpeg' } : {});
         } else if (scene === 'watering') {
           const bedIndex = 5;
           const x = (341 + (bedIndex % 6) * 118 + 51) * 8 / 9;
@@ -289,17 +290,17 @@ test('Sunpatch Garden works in a real browser with mouse and keyboard', { timeou
           assert.ok(watered.particles.length > 0);
           assert.ok(Math.abs(watered.pointer.x - (341 + (bedIndex % 6) * 118 + 51)) < 1);
           await cdp.evaluate('new Promise(resolve => setTimeout(resolve, 250))');
-          await cdp.capture(scene, { filename: '2-watering.jpg', format: 'jpeg' });
+          await cdp.capture(scene, captureSubmissionShots ? { filename: '2-watering.jpg', format: 'jpeg' } : {});
         } else if (scene === 'weather') {
           assert.equal(state.weather, 'Rain');
           assert.ok(state.beds.every(bed => bed.moisture === 3));
-          await cdp.capture(scene, { filename: '3-weather.jpg', format: 'jpeg' });
+          await cdp.capture(scene, captureSubmissionShots ? { filename: '3-weather.jpg', format: 'jpeg' } : {});
         } else {
           assert.ok(Object.values(state.harvest).every(amount => amount > 0));
           assert.ok(state.particles.length > 0, 'market scene opens with the sale sparkle effect');
           assert.equal(state.pointer.x, 1280);
           assert.equal(state.pointer.y, 540);
-          await cdp.capture(scene, { filename: '4-market.jpg', format: 'jpeg' });
+          await cdp.capture(scene, captureSubmissionShots ? { filename: '4-market.jpg', format: 'jpeg' } : {});
         }
       }
       await cdp.send('Emulation.setDeviceMetricsOverride', { width: 1440, height: 900, deviceScaleFactor: 1, mobile: false });
