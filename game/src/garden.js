@@ -1,3 +1,4 @@
+// Transactions and season rules for planting, tending, harvesting, and selling.
 import { CROPS, cropById } from './crops.js';
 import { DAYS } from './state.js';
 
@@ -6,6 +7,7 @@ const success = (message, sound, effect) => ({ ok: true, message, sound, effect 
 const locked = (state) => state.overlay !== null;
 const getBed = (state, index) => Number.isInteger(index) ? state.beds[index] : null;
 
+// Spend one seed and place its crop into an empty bed.
 export function plant(state, index, cropId) {
   if (locked(state)) return fail('Continue to return to your garden.');
   const bed = getBed(state, index);
@@ -21,6 +23,7 @@ export function plant(state, index, cropId) {
   return success(`${crop.name} planted. ${crop.days} watered days until harvest.`, 'plant', 'plant');
 }
 
+// Spend one can charge to fill a bed's moisture.
 export function water(state, index) {
   if (locked(state)) return fail('Continue to return to your garden.');
   const bed = getBed(state, index);
@@ -33,6 +36,7 @@ export function water(state, index) {
   return success('A little drink. This bed is fully watered.', 'splash', 'splash');
 }
 
+// Refill the watering can at the garden pump.
 export function refill(state) {
   if (locked(state)) return fail('Continue to return to your garden.');
   if (state.water === 6) return fail('Your watering can is already full.');
@@ -40,6 +44,7 @@ export function refill(state) {
   return success('Six fresh watering charges. Thank you, little pump.', 'splash', 'splash');
 }
 
+// Move one ripe bed's crop into the harvest basket.
 export function harvest(state, index) {
   if (locked(state)) return fail('Continue to return to your garden.');
   const bed = getBed(state, index);
@@ -54,6 +59,7 @@ export function harvest(state, index) {
   return success(`One lovely ${crop.name}. Take it to the market when you like.`, 'pop', 'sparkle');
 }
 
+// Buy one seed from the selected crop's pouch.
 export function buy(state, cropId) {
   if (locked(state)) return fail('Continue to return to your garden.');
   const crop = cropById(cropId);
@@ -64,14 +70,17 @@ export function buy(state, cropId) {
   return success(`One ${crop.name} seed tucked into your pouch.`, 'coin', 'pop');
 }
 
+// Total the basket's current sale value at listed crop prices.
 export function harvestValue(state) {
   return CROPS.reduce((sum, crop) => sum + (state.harvest[crop.id] ?? 0) * crop.sellPrice, 0);
 }
 
+// Score coins plus produce still held in the basket.
 export function score(state) {
   return state.coins + harvestValue(state);
 }
 
+// Sell all basket produce and add its value to the coin total.
 export function sell(state) {
   if (locked(state)) return fail('Continue to return to your garden.');
   const value = harvestValue(state);
@@ -91,6 +100,7 @@ function ratingFor(value) {
   return 'A gentle beginning. There is always another season.';
 }
 
+// Resolve overnight growth and weather loss, then open the day-end summary.
 export function advanceDay(state) {
   if (locked(state)) return fail('Continue through your day-end note first.');
   let grew = 0;
@@ -137,6 +147,7 @@ export function advanceDay(state) {
   return success(`Day ${state.day}, gently done.`, 'day', 'sparkle');
 }
 
+// Apply tomorrow's forecast and return from a day-end summary.
 export function continueDay(state) {
   if (state.overlay?.type !== 'day') return fail('Your garden is ready.');
   state.day += 1;

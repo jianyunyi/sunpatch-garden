@@ -1,3 +1,4 @@
+// Canvas artwork and hit geometry for the garden world.
 import { CROPS, cropById, cropStage } from './crops.js';
 
 export const WIDTH = 1440;
@@ -5,7 +6,9 @@ export const HEIGHT = 900;
 export const COLORS = { paper: '#f8f5e9', ink: '#283e30', green: '#476a43', muted: '#77866c', gold: '#ecc878' };
 export const WORLD = { x: 288, y: 156, w: 832, h: 576, gridX: 341, gridY: 300, bedW: 102, bedH: 72, stepX: 118, stepY: 87, pump: { x: 1025, y: 626, w: 82, h: 94 } };
 const MOISTURE_COLORS = ['#d2b27e', '#a8875e', '#766044', '#493d32'];
+const RAIN_STREAK_COUNT = 72;
 
+// Draw a rounded rectangle with optional fill and outline.
 export function roundRect(ctx, x, y, w, h, r, fill, stroke) {
   ctx.beginPath();
   ctx.roundRect(x, y, w, h, r);
@@ -43,6 +46,7 @@ function droplet(ctx, x, y, size, color) {
 }
 
 // All crop artwork is drawn here, from tiny packet illustrations to ripe beds.
+// Draw a species-specific crop silhouette at its current growth stage.
 export function drawCrop(ctx, cropId, stage, x, y, size, time = 0) {
   const c = cropById(cropId);
   if (!c) return;
@@ -147,6 +151,7 @@ export function drawCrop(ctx, cropId, stage, x, y, size, time = 0) {
   ctx.restore();
 }
 
+// Draw the icon that represents today's weather.
 export function drawWeatherIcon(ctx, weather, x, y, size, time = 0) {
   ctx.save(); ctx.translate(x, y); ctx.scale(size / 44, size / 44);
   if (weather === 'Sunny' || weather === 'Heatwave') {
@@ -162,6 +167,7 @@ export function drawWeatherIcon(ctx, weather, x, y, size, time = 0) {
   ctx.restore();
 }
 
+// Draw a seed pouch, watering can, or harvest basket icon.
 export function drawToolIcon(ctx, index, x, y, size, time = 0) {
   if (index >= 1 && index <= 5) {
     const crop = CROPS[index - 1];
@@ -190,13 +196,16 @@ export function drawToolIcon(ctx, index, x, y, size, time = 0) {
   ctx.restore();
 }
 
+// Return the shared screen rectangle for one numbered garden bed.
 export function bedRect(index) {
   return { x: WORLD.gridX + (index % 6) * WORLD.stepX, y: WORLD.gridY + Math.floor(index / 6) * WORLD.stepY, w: WORLD.bedW, h: WORLD.bedH };
 }
+// Find which garden bed, if any, contains a canvas point.
 export function hitBed(x, y) {
   for (let index = 0; index < 24; index++) { const b = bedRect(index); if (x >= b.x && x <= b.x + b.w && y >= b.y && y <= b.y + b.h) return index; }
   return -1;
 }
+// Test whether a canvas point falls inside the pump's refill area.
 export function hitPump(x, y) { const p = WORLD.pump; return x >= p.x && x <= p.x + p.w && y >= p.y && y <= p.y + p.h; }
 
 function gardenBackdrop(ctx, state, time) {
@@ -239,7 +248,7 @@ function gardenBackdrop(ctx, state, time) {
   ctx.fillStyle = '#687851'; ctx.font = 'italic 19px Georgia, serif'; ctx.textAlign = 'center'; ctx.fillText('sunpatch', 682, 695); ctx.textAlign = 'left';
   if (state.weather === 'Rain') {
     ctx.strokeStyle = '#568e9c70'; ctx.lineWidth = 1.8;
-    for (let i = 0; i < 72; i++) { const x = 300 + (i * 73.7) % 810, y = 202 + ((i * 59.9 + time * .09) % 500); ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x - 4, y + 13); ctx.stroke(); }
+    for (let i = 0; i < RAIN_STREAK_COUNT; i++) { const x = 300 + (i * 73.7) % 810, y = 202 + ((i * 59.9 + time * .09) % 500); ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x - 4, y + 13); ctx.stroke(); }
   } else if (state.weather === 'Heatwave') {
     ctx.strokeStyle = '#d28a5860'; ctx.lineWidth = 2;
     for (let i = 0; i < 5; i++) { const x = 685 + i * 56, y = 218 + (i % 2) * 10; ctx.beginPath(); ctx.moveTo(x, y + 14); ctx.bezierCurveTo(x - 8, y + 5, x + 8, y - 3, x, y - 12); ctx.stroke(); }
@@ -325,6 +334,7 @@ function drawGardener(ctx, state, time) {
   ctx.restore();
 }
 
+// Render the complete garden backdrop, beds, gardener, and pump.
 export function drawWorld(ctx, state, time, hoverBed = -1) {
   gardenBackdrop(ctx, state, time);
   drawWeatherBanner(ctx, state);
@@ -339,6 +349,7 @@ export function drawWorld(ctx, state, time, hoverBed = -1) {
   }
 }
 
+// Render the short-lived particles emitted by normal garden actions.
 export function drawParticles(ctx, state, time) {
   for (const p of state.particles) {
     const age = (time - p.born) / p.life;
@@ -352,6 +363,7 @@ export function drawParticles(ctx, state, time) {
   }
 }
 
+// Show crop progress and moisture for the bed under the pointer.
 export function drawBedTooltip(ctx, state, index) {
   if (index < 0 || state.overlay) return;
   const bed = state.beds[index], crop = cropById(bed.crop), b = bedRect(index);
@@ -364,6 +376,7 @@ export function drawBedTooltip(ctx, state, index) {
   ctx.fillText(detail, x + 12, top + 40); ctx.restore();
 }
 
+// Draw the selected watering can at the pointer over the garden.
 export function drawCursor(ctx, state, time) {
   if (state.selectedTool !== 0 || !state.pointer.inside || state.overlay || state.pointer.x < 288 || state.pointer.x > 1120 || state.pointer.y < 220 || state.pointer.y > 732) return;
   ctx.save(); ctx.translate(state.pointer.x + 20, state.pointer.y - 20); ctx.rotate(-.18);

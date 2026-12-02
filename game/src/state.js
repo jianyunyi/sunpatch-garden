@@ -1,3 +1,4 @@
+// Deterministic weather setup and the complete initial garden state.
 import { CROPS } from './crops.js';
 
 export const DAYS = 28;
@@ -10,6 +11,7 @@ export const WEATHER = Object.freeze({
   Heatwave: { icon: 'heat', color: '#db9270', description: 'Soil loses 2 moisture tonight.' },
 });
 
+// Create a reproducible pseudorandom number generator from a numeric seed.
 export function mulberry32(seed) {
   let value = Number(seed) >>> 0;
   return function random() {
@@ -20,6 +22,7 @@ export function mulberry32(seed) {
   };
 }
 
+// Build an empty season with seeded weather, inventory, and garden beds.
 export function createState(seed = 7) {
   const parsed = Number(seed);
   const normalizedSeed = Number.isFinite(parsed) ? parsed >>> 0 : 7;

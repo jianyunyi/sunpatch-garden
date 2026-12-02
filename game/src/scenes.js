@@ -1,16 +1,19 @@
+// Deterministic playable garden states used for screenshot capture.
 import { CROPS } from './crops.js';
 import { mulberry32 } from './state.js';
 
+const SCENE_SEED_SALT = 1013;
 const SCENES = Object.freeze({
   cover: { day: 9, coins: 86, water: 4, basket: [3, 1, 1, 0, 0], stages: [3, 1, 2, 3, 0, 2, 2, 3, 1, 2, 3, 1, 1, 2, 3, 2, 1, 3, 2, 0, 2, 1, 3, 2] },
   mid: { day: 16, coins: 143, water: 3, basket: [4, 2, 2, 1, 1], stages: [2, 2, 1, 3, 2, 2, 2, 1, 2, 2, 3, 2, 1, 2, 2, 2, 1, 2, 2, 3, 2, 1, 2, 2] },
   late: { day: 24, coins: 287, water: 5, basket: [9, 5, 4, 3, 2], stages: [3, 3, 2, 3, 3, 3, 2, 3, 3, 2, 3, 3, 3, 2, 3, 3, 3, 2, 3, 3, 2, 3, 3, 3] },
 });
 
+// Populate a fresh game state with one named screenshot scene.
 export function applyScene(state, shot) {
   const scene = SCENES[shot];
   if (!scene) return state;
-  const random = mulberry32(state.seed ^ (scene.day * 1013));
+  const random = mulberry32(state.seed ^ (scene.day * SCENE_SEED_SALT));
   const now = globalThis.performance?.now?.() ?? Date.now();
   state.day = scene.day;
   state.coins = scene.coins;

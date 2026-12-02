@@ -1,3 +1,4 @@
+// Browser startup, input routing, feedback effects, and the animation loop.
 import { CROPS } from './crops.js';
 import { createState } from './state.js';
 import { plant, water, refill, harvest, buy, sell, advanceDay, continueDay } from './garden.js';

@@ -1,5 +1,4 @@
-// Every plant is native to this little garden. Thirst is its preferred soil
-// moisture, shown as a care cue; one point of water is enough for a growth day.
+// Five crop definitions and their visual growth-stage rules.
 export const CROPS = Object.freeze([
   Object.freeze({ id: 'pea', name: 'Puddle Pea', seedPrice: 2, sellPrice: 5, days: 2, thirst: 1, color: '#a9cf64', leafColor: '#56895a', accent: '#d8eb9b', description: 'A little green beginning.' }),
   Object.freeze({ id: 'cob', name: 'Sun Cob', seedPrice: 5, sellPrice: 14, days: 4, thirst: 2, color: '#f1c75f', leafColor: '#668c54', accent: '#ffe5a2', description: 'A pocketful of afternoon.' }),
@@ -8,10 +7,12 @@ export const CROPS = Object.freeze([
   Object.freeze({ id: 'root', name: 'Star Root', seedPrice: 14, sellPrice: 48, days: 8, thirst: 1, color: '#c6a5ce', leafColor: '#7d8c68', accent: '#edd3e9', description: 'Good things take their time.' }),
 ]);
 
+// Find a crop definition by its stable inventory identifier.
 export function cropById(id) {
   return CROPS.find((crop) => crop.id === id) ?? null;
 }
 
+// Map crop growth progress to a stable mound, juvenile, growing, or ripe stage.
 export function cropStage(bed) {
   const crop = cropById(bed?.crop);
   if (!crop) return 0;

@@ -13,7 +13,7 @@ function sunnyGarden() {
   return state;
 }
 
-test('seeded RNG and a full season of weather are repeatable', () => {
+test('seeded weather generation repeats for the same season seed', () => {
   const a = mulberry32(19);
   const b = mulberry32(19);
   assert.deepEqual(Array.from({ length: 50 }, a), Array.from({ length: 50 }, b));
@@ -22,7 +22,7 @@ test('seeded RNG and a full season of weather are repeatable', () => {
   assert.equal(createState(7).weatherSequence.length, 28);
 });
 
-test('fresh garden contains 24 independent beds and exact starter economy', () => {
+test('new season starts with 24 separate beds and the starter economy', () => {
   const state = createState();
   assert.equal(state.beds.length, 24);
   assert.equal(state.coins, 30);
@@ -31,7 +31,7 @@ test('fresh garden contains 24 independent beds and exact starter economy', () =
   assert.notEqual(state.beds[1].moisture, 0);
 });
 
-test('plant spends a seed only once and watering carries between days', () => {
+test('planting spends one seed and bed moisture carries through overnight growth', () => {
   const state = sunnyGarden();
   assert.equal(plant(state, 0, 'pea').ok, true);
   assert.equal(plant(state, 0, 'pea').ok, false);
@@ -51,7 +51,7 @@ test('plant spends a seed only once and watering carries between days', () => {
   assert.equal(state.overlay.ready, 1);
 });
 
-test('dry crops wait and mature crops never wilt', () => {
+test('dry crops pause overnight while ripe crops keep their growth', () => {
   const state = sunnyGarden();
   state.beds[0] = { crop: 'pea', growth: 0, moisture: 0 };
   state.beds[1] = { crop: 'melon', growth: 6, moisture: 0 };
@@ -62,7 +62,7 @@ test('dry crops wait and mature crops never wilt', () => {
   assert.equal(state.overlay.totalReady, 1);
 });
 
-test('heatwave loses exactly two moisture and next morning rain adds two, capped at three', () => {
+test('heatwave dries soil by two; rain adds two next morning up to three', () => {
   const state = sunnyGarden();
   state.weather = 'Heatwave';
   state.weatherSequence[1] = 'Rain';
@@ -78,7 +78,7 @@ test('heatwave loses exactly two moisture and next morning rain adds two, capped
   assert.equal(state.beds[1].moisture, 2);
 });
 
-test('six watering charges, pump refill, and wet-bed clicks preserve resources', () => {
+test('watering spends charges, pump refill restores six, and wet beds cost nothing', () => {
   const state = sunnyGarden();
   for (let index = 0; index < 6; index += 1) assert.equal(water(state, index).ok, true);
   assert.equal(state.water, 0);
@@ -89,7 +89,7 @@ test('six watering charges, pump refill, and wet-bed clicks preserve resources',
   assert.equal(state.water, 6);
 });
 
-test('buy, harvest, sell, and score preserve exact crop prices', () => {
+test('seed purchases, harvesting, basket sales, and score use exact crop prices', () => {
   const state = sunnyGarden();
   assert.equal(buy(state, 'root').ok, true);
   assert.equal(state.coins, 16);
@@ -108,7 +108,7 @@ test('buy, harvest, sell, and score preserve exact crop prices', () => {
   assert.equal(sell(state).ok, false);
 });
 
-test('season ends exactly after day 28 with coins plus basket value', () => {
+test('day 28 ends the season with coins plus basket value', () => {
   const state = sunnyGarden();
   for (let day = 1; day < 28; day += 1) {
     advanceDay(state);
@@ -124,7 +124,7 @@ test('season ends exactly after day 28 with coins plus basket value', () => {
   assert.equal(buy(state, 'pea').ok, false);
 });
 
-test('all crops mature after their exact number of watered growth days', () => {
+test('each crop matures after its exact number of watered nights', () => {
   for (const crop of CROPS) {
     const state = sunnyGarden();
     state.seeds[crop.id] = 1;
@@ -140,7 +140,7 @@ test('all crops mature after their exact number of watered growth days', () => {
   }
 });
 
-test('crop silhouettes follow growth and stay stable while a seed rests', () => {
+test('crop stage silhouettes follow growth and ignore elapsed wall time', () => {
   for (const crop of CROPS) {
     const bed = { crop: crop.id, growth: 0, moisture: 3, plantedAt: 0 };
     assert.equal(cropStage(bed), 0, `${crop.name} begins as a mound`);
@@ -158,7 +158,7 @@ test('crop silhouettes follow growth and stay stable while a seed rests', () => 
   assert.equal(cropStage({ crop: null, growth: 0, moisture: 0 }), 0);
 });
 
-test('final night completes growth but scores only coins and harvested inventory', () => {
+test('final night growth resolves before the season score is locked', () => {
   const state = sunnyGarden();
   state.day = 28;
   state.coins = 71;
@@ -181,7 +181,7 @@ test('final night completes growth but scores only coins and harvested inventory
   assert.equal(JSON.stringify(state), before);
 });
 
-test('demo scenes use live, deterministic garden state and can keep playing', () => {
+test('named screenshot scenes create deterministic gardens that remain playable', () => {
   for (const [shot, day] of [['cover', 9], ['mid', 16], ['late', 24]]) {
     const state = applyScene(createState(7), shot);
     const copy = applyScene(createState(7), shot);

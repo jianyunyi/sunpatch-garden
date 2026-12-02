@@ -1,3 +1,4 @@
+// Canvas HUD, inventory, season calendar, and overlay interaction geometry.
 import { CROPS, cropById } from './crops.js';
 import { harvestValue } from './garden.js';
 import { roundRect, drawCrop, drawWeatherIcon, drawToolIcon } from './render.js';
@@ -201,6 +202,7 @@ function toolbar(ctx, state, time, hover) {
   label(ctx, '1–7 choose tool   ·   Click a bed to tend   ·   R refill   ·   Space end day   ·   M market   ·   Alt-click a pouch to buy', 720, 885, 11, '#87907b', 'sans-serif', '400', 'center');
 }
 
+// Draw the always-visible season HUD, inventory, and player feedback.
 export function drawUI(ctx, state, time, hover = null) {
   ctx.save();
   header(ctx, state, time, hover);
@@ -217,6 +219,7 @@ export function drawUI(ctx, state, time, hover = null) {
   ctx.restore();
 }
 
+// Map a canvas point to the matching HUD action or blocked overlay region.
 export function hitUI(x, y, state) {
   if (state.overlay) {
     if (state.overlay.type === 'day') return { type: 'continue' };
@@ -234,6 +237,7 @@ export function hitUI(x, y, state) {
   return null;
 }
 
+// Draw the day-end or completed-season summary over the garden.
 export function drawOverlay(ctx, state, time) {
   if (!state.overlay) return;
   ctx.save();
