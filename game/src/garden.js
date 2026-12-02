@@ -1,0 +1,149 @@
+import { CROPS, cropById } from './crops.js';
+import { DAYS } from './state.js';
+
+const fail = (message) => ({ ok: false, message });
+const success = (message, sound, effect) => ({ ok: true, message, sound, effect });
+const locked = (state) => state.overlay !== null;
+const getBed = (state, index) => Number.isInteger(index) ? state.beds[index] : null;
+
+export function plant(state, index, cropId) {
+  if (locked(state)) return fail('Continue to return to your garden.');
+  const bed = getBed(state, index);
+  const crop = cropById(cropId);
+  if (!bed || !crop) return fail('Choose a soil bed.');
+  if (bed.crop) return fail('There is already a little life in this bed.');
+  if (state.seeds[cropId] <= 0) return fail(`No ${crop.name} seeds. Buy one from its pouch.`);
+  state.seeds[cropId] -= 1;
+  bed.crop = cropId;
+  bed.growth = 0;
+  bed.plantedAt = globalThis.performance?.now?.() ?? Date.now();
+  state.stats.planted += 1;
+  return success(`${crop.name} planted. ${crop.days} watered days until harvest.`, 'plant', 'plant');
+}
+
+export function water(state, index) {
+  if (locked(state)) return fail('Continue to return to your garden.');
+  const bed = getBed(state, index);
+  if (!bed) return fail('Choose a soil bed.');
+  if (state.water <= 0) return fail('Your can is empty. Visit the pump or press R.');
+  if (bed.moisture === 3) return fail('Already lovely and watered.');
+  state.water -= 1;
+  bed.moisture = 3;
+  state.stats.watered += 1;
+  return success('A little drink. This bed is fully watered.', 'splash', 'splash');
+}
+
+export function refill(state) {
+  if (locked(state)) return fail('Continue to return to your garden.');
+  if (state.water === 6) return fail('Your watering can is already full.');
+  state.water = 6;
+  return success('Six fresh watering charges. Thank you, little pump.', 'splash', 'splash');
+}
+
+export function harvest(state, index) {
+  if (locked(state)) return fail('Continue to return to your garden.');
+  const bed = getBed(state, index);
+  const crop = cropById(bed?.crop);
+  if (!bed || !crop) return fail('Nothing to harvest here just yet.');
+  if (bed.growth < crop.days) return fail(`${crop.name} needs ${Math.ceil(crop.days - bed.growth)} more watered days.`);
+  state.harvest[crop.id] += 1;
+  state.stats.harvested += 1;
+  bed.crop = null;
+  bed.growth = 0;
+  bed.plantedAt = 0;
+  return success(`One lovely ${crop.name}. Take it to the market when you like.`, 'pop', 'sparkle');
+}
+
+export function buy(state, cropId) {
+  if (locked(state)) return fail('Continue to return to your garden.');
+  const crop = cropById(cropId);
+  if (!crop) return fail('Choose a seed pouch.');
+  if (state.coins < crop.seedPrice) return fail(`A ${crop.name} seed costs ${crop.seedPrice} coins.`);
+  state.coins -= crop.seedPrice;
+  state.seeds[crop.id] += 1;
+  return success(`One ${crop.name} seed tucked into your pouch.`, 'coin', 'pop');
+}
+
+export function harvestValue(state) {
+  return CROPS.reduce((sum, crop) => sum + (state.harvest[crop.id] ?? 0) * crop.sellPrice, 0);
+}
+
+export function score(state) {
+  return state.coins + harvestValue(state);
+}
+
+export function sell(state) {
+  if (locked(state)) return fail('Continue to return to your garden.');
+  const value = harvestValue(state);
+  if (!value) return fail('Your basket is empty. Harvest a ripe crop first.');
+  const count = Object.values(state.harvest).reduce((sum, amount) => sum + amount, 0);
+  state.coins += value;
+  for (const crop of CROPS) state.harvest[crop.id] = 0;
+  state.stats.sold += count;
+  return success(`${count} garden ${count === 1 ? 'goodie' : 'goodies'} sold for ${value} coins.`, 'coin', 'sparkle');
+}
+
+function ratingFor(value) {
+  if (value >= 650) return 'A sunpatch legend. What a beautiful season!';
+  if (value >= 350) return 'Golden green fingers. Your garden is glowing!';
+  if (value >= 150) return 'A flourishing little patch. Beautifully tended!';
+  if (value >= 65) return 'A budding gardener. Every small thing counts.';
+  return 'A gentle beginning. There is always another season.';
+}
+
+export function advanceDay(state) {
+  if (locked(state)) return fail('Continue through your day-end note first.');
+  let grew = 0;
+  let ready = 0;
+  let waiting = 0;
+  const grewByCrop = Object.fromEntries(CROPS.map((crop) => [crop.id, 0]));
+  const readyByCrop = Object.fromEntries(CROPS.map((crop) => [crop.id, 0]));
+  const loss = state.weather === 'Heatwave' ? 2 : 1;
+  for (const bed of state.beds) {
+    const crop = cropById(bed.crop);
+    if (crop && bed.growth < crop.days) {
+      if (bed.moisture >= 1) {
+        bed.growth = Math.min(crop.days, bed.growth + 1);
+        grew += 1;
+        grewByCrop[crop.id] += 1;
+        if (bed.growth === crop.days) {
+          ready += 1;
+          readyByCrop[crop.id] += 1;
+        }
+      } else {
+        waiting += 1;
+      }
+    }
+    bed.moisture = Math.max(0, bed.moisture - loss);
+  }
+  const totalReady = state.beds.filter((bed) => {
+    const crop = cropById(bed.crop);
+    return crop && bed.growth >= crop.days;
+  }).length;
+  if (state.day === DAYS) {
+    const value = score(state);
+    state.overlay = {
+      type: 'season', score: value, rating: ratingFor(value), coins: state.coins,
+      harvestValue: harvestValue(state), grew, ready, totalReady,
+      harvested: state.stats.harvested, planted: state.stats.planted,
+    };
+    return success('The Sunpatch Season is complete. Thank you for tending it.', 'day', 'sparkle');
+  }
+  state.overlay = {
+    type: 'day', day: state.day, grew, ready, waiting, totalReady, grewByCrop, readyByCrop,
+    tomorrow: state.weatherSequence[state.day],
+    message: waiting ? `${waiting} thirsty ${waiting === 1 ? 'plant rested' : 'plants rested'} today. A drink will help tomorrow.` : 'Small things grew while you made a little room for them.',
+  };
+  return success(`Day ${state.day}, gently done.`, 'day', 'sparkle');
+}
+
+export function continueDay(state) {
+  if (state.overlay?.type !== 'day') return fail('Your garden is ready.');
+  state.day += 1;
+  state.weather = state.weatherSequence[state.day - 1];
+  if (state.weather === 'Rain') {
+    for (const bed of state.beds) bed.moisture = Math.min(3, bed.moisture + 2);
+  }
+  state.overlay = null;
+  return success(state.weather === 'Rain' ? 'A gift from the clouds: every bed gained 2 moisture.' : `Hello, day ${state.day}. A little more room to grow.`, state.weather === 'Rain' ? 'splash' : 'plant');
+}
