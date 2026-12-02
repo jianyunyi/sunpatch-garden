@@ -136,6 +136,7 @@ function leftRail(ctx, state, time) {
 }
 
 function rightRail(ctx, state, time, hover) {
+  const finalHarvest = state.phase === 'final-harvest';
   card(ctx, 1150, 156, 260, 76, C.green);
   coin(ctx, 1181, 193, 27);
   smallCaps(ctx, 'YOUR COINS', 1206, 181, '#dce7ca');
@@ -160,9 +161,9 @@ function rightRail(ctx, state, time, hover) {
   label(ctx, basketValue, 1389, 507, 15, C.ink, 'sans-serif', '700', 'right');
   button(ctx, sellRect, 'Market stall  ↗', isHover(hover, 'sell'), false, harvestValue(state) === 0);
 
-  smallCaps(ctx, state.day === 28 ? 'THE LAST LITTLE SUNSET' : 'A DAY WELL TENDED', 1280, 608, C.muted, 'center');
-  label(ctx, state.day === 28 ? 'Harvest your ripe crops first.' : 'Let your little garden grow.', 1280, 628, 12, C.muted, 'Georgia', '400', 'center');
-  button(ctx, endRect, state.day === 28 ? 'Finish the season  →' : 'End day  →', isHover(hover, 'end'));
+  smallCaps(ctx, finalHarvest ? 'THE FINAL HARVEST' : state.day === 28 ? 'THE LAST LITTLE SUNSET' : 'A DAY WELL TENDED', 1280, 608, C.muted, 'center');
+  label(ctx, finalHarvest ? 'Pick ripe crops or sell your basket.' : state.day === 28 ? 'Resolve the final night of growth.' : 'Let your little garden grow.', 1280, 628, 12, C.muted, 'Georgia', '400', 'center');
+  button(ctx, endRect, finalHarvest ? 'Finish season  →' : state.day === 28 ? 'End final night  →' : 'End day  →', isHover(hover, 'end'));
   roundRect(ctx, 1348, 682, 45, 17, 4, '#ffffff17');
   label(ctx, 'SPACE', 1370, 694, 8, '#e9eddd', 'sans-serif', '600', 'center');
   label(ctx, 'Take your time. The day waits for you.', 1280, 730, 11, C.muted, 'Georgia', '400', 'center');
@@ -194,12 +195,12 @@ function toolbar(ctx, state, time, hover) {
       label(ctx, `× ${state.seeds[crop.id]}`, x + 61, 825, 25, '#315b37', 'Georgia', '700');
       label(ctx, `${crop.days}d · ${crop.sellPrice}c sale`, x + 61, 844, 10, C.muted);
       const buy = { x: x + w - 70, y: 807, w: 57, h: 29 };
-      const canBuy = state.coins >= crop.seedPrice;
+      const canBuy = state.phase === 'growing' && state.coins >= crop.seedPrice;
       roundRect(ctx, buy.x, buy.y, buy.w, buy.h, 8, isHover(hover, 'buy', crop.id) && canBuy ? '#efcf7d' : canBuy ? '#f6e8bf' : '#edede1');
       label(ctx, `Buy ${crop.seedPrice}`, buy.x + buy.w / 2, buy.y + 19, 10, canBuy ? '#75602e' : '#a7ab99', 'sans-serif', '700', 'center');
     }
   }
-  label(ctx, '1–7 choose tool   ·   Click a bed to tend   ·   R refill   ·   Space end day   ·   M market   ·   Alt-click a pouch to buy', 720, 885, 11, '#87907b', 'sans-serif', '400', 'center');
+  label(ctx, state.phase === 'final-harvest' ? 'Final harvest: pick ripe crops or sell the basket   ·   Finish season locks your score' : '1–7 choose tool   ·   Click a bed to tend   ·   R refill   ·   Space end day   ·   M market   ·   Alt-click a pouch to buy', 720, 885, 11, '#87907b', 'sans-serif', '400', 'center');
 }
 
 // Draw the always-visible season HUD, inventory, and player feedback.

@@ -35,6 +35,7 @@ export function createState(seed = 7) {
   return {
     seed: normalizedSeed,
     day: 1,
+    phase: 'growing',
     coins: 30,
     seeds: Object.fromEntries(CROPS.map((crop) => [crop.id, crop.id === 'pea' ? 4 : crop.id === 'cob' ? 2 : 0])),
     harvest: Object.fromEntries(CROPS.map((crop) => [crop.id, 0])),

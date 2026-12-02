@@ -5,11 +5,13 @@ import { DAYS } from './state.js';
 const fail = (message) => ({ ok: false, message });
 const success = (message, sound, effect) => ({ ok: true, message, sound, effect });
 const locked = (state) => state.overlay !== null;
+const finalHarvestOnly = (state) => state.phase === 'final-harvest';
 const getBed = (state, index) => Number.isInteger(index) ? state.beds[index] : null;
 
 // Spend one seed and place its crop into an empty bed.
 export function plant(state, index, cropId) {
   if (locked(state)) return fail('Continue to return to your garden.');
+  if (finalHarvestOnly(state)) return fail('The final harvest has begun. Planting is finished for this season.');
   const bed = getBed(state, index);
   const crop = cropById(cropId);
   if (!bed || !crop) return fail('Choose a soil bed.');
@@ -26,6 +28,7 @@ export function plant(state, index, cropId) {
 // Spend one can charge to fill a bed's moisture.
 export function water(state, index) {
   if (locked(state)) return fail('Continue to return to your garden.');
+  if (finalHarvestOnly(state)) return fail('The final harvest has begun. Watering is finished for this season.');
   const bed = getBed(state, index);
   if (!bed) return fail('Choose a soil bed.');
   if (state.water <= 0) return fail('Your can is empty. Visit the pump or press R.');
@@ -39,6 +42,7 @@ export function water(state, index) {
 // Refill the watering can at the garden pump.
 export function refill(state) {
   if (locked(state)) return fail('Continue to return to your garden.');
+  if (finalHarvestOnly(state)) return fail('The final harvest has begun. The watering can is resting.');
   if (state.water === 6) return fail('Your watering can is already full.');
   state.water = 6;
   return success('Six fresh watering charges. Thank you, little pump.', 'splash', 'splash');
@@ -62,6 +66,7 @@ export function harvest(state, index) {
 // Buy one seed from the selected crop's pouch.
 export function buy(state, cropId) {
   if (locked(state)) return fail('Continue to return to your garden.');
+  if (finalHarvestOnly(state)) return fail('The final harvest has begun. Seed buying is finished for this season.');
   const crop = cropById(cropId);
   if (!crop) return fail('Choose a seed pouch.');
   if (state.coins < crop.seedPrice) return fail(`A ${crop.name} seed costs ${crop.seedPrice} coins.`);
@@ -103,6 +108,7 @@ function ratingFor(value) {
 // Resolve overnight growth and weather loss, then open the day-end summary.
 export function advanceDay(state) {
   if (locked(state)) return fail('Continue through your day-end note first.');
+  if (finalHarvestOnly(state)) return fail('Harvest or sell your ripe crops, then finish the season.');
   let grew = 0;
   let ready = 0;
   let waiting = 0;
@@ -131,13 +137,9 @@ export function advanceDay(state) {
     return crop && bed.growth >= crop.days;
   }).length;
   if (state.day === DAYS) {
-    const value = score(state);
-    state.overlay = {
-      type: 'season', score: value, rating: ratingFor(value), coins: state.coins,
-      harvestValue: harvestValue(state), grew, ready, totalReady,
-      harvested: state.stats.harvested, planted: state.stats.planted,
-    };
-    return success('The Sunpatch Season is complete. Thank you for tending it.', 'day', 'sparkle');
+    state.phase = 'final-harvest';
+    state.overlay = null;
+    return success('Final harvest! Pick or sell the crops that ripened tonight, then finish the season.', 'day', 'sparkle');
   }
   state.overlay = {
     type: 'day', day: state.day, grew, ready, waiting, totalReady, grewByCrop, readyByCrop,
@@ -157,4 +159,22 @@ export function continueDay(state) {
   }
   state.overlay = null;
   return success(state.weather === 'Rain' ? 'A gift from the clouds: every bed gained 2 moisture.' : `Hello, day ${state.day}. A little more room to grow.`, state.weather === 'Rain' ? 'splash' : 'plant');
+}
+
+// Lock the final season score after the player finishes collecting ripe crops.
+export function finishSeason(state) {
+  if (locked(state)) return fail('The season score is already being shown.');
+  if (!finalHarvestOnly(state)) return fail('Finish the final night before closing the season.');
+  const value = score(state);
+  state.phase = 'complete';
+  state.overlay = {
+    type: 'season', score: value, rating: ratingFor(value), coins: state.coins,
+    harvestValue: harvestValue(state), grew: 0, ready: 0,
+    totalReady: state.beds.filter((bed) => {
+      const crop = cropById(bed.crop);
+      return crop && bed.growth >= crop.days;
+    }).length,
+    harvested: state.stats.harvested, planted: state.stats.planted,
+  };
+  return success('The Sunpatch Season is complete. Thank you for tending it.', 'day', 'sparkle');
 }

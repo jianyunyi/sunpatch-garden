@@ -333,10 +333,14 @@ test('Sunpatch Garden works in a real browser with mouse and keyboard', { timeou
         await cdp.key('Space');
         const state = await cdp.state();
         assert.equal(state.day, day);
-        assert.equal(state.overlay?.type, day === 28 ? 'season' : 'day');
+        assert.equal(state.overlay?.type, day === 28 ? undefined : 'day');
+        assert.equal(state.phase, day === 28 ? 'final-harvest' : 'growing');
         if (day < 28) await cdp.key('Space');
       }
+      await cdp.key('Space');
       const ended = await cdp.state();
+      assert.equal(ended.phase, 'complete');
+      assert.equal(ended.overlay.type, 'season');
       assert.equal(ended.overlay.score, ended.coins);
       assert.ok(ended.overlay.rating.length > 0);
       await cdp.capture('season');

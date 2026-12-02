@@ -1,7 +1,7 @@
 // Browser startup, input routing, feedback effects, and the animation loop.
 import { CROPS } from './crops.js';
 import { createState } from './state.js';
-import { plant, water, refill, harvest, buy, sell, advanceDay, continueDay } from './garden.js';
+import { plant, water, refill, harvest, buy, sell, advanceDay, continueDay, finishSeason } from './garden.js';
 import { applyScene } from './scenes.js';
 import { GardenAudio } from './audio.js';
 import { WIDTH, HEIGHT, COLORS, drawWorld, drawParticles, drawBedTooltip, drawCursor, bedRect, hitBed, hitPump } from './render.js';
@@ -87,7 +87,7 @@ function route(action, altKey = false) {
     else selectTool(action.index);
   } else if (action.type === 'buy') feedback(buy(state, action.cropId), state.pointer.x, state.pointer.y);
   else if (action.type === 'sell') feedback(sell(state), 1280, 510);
-  else if (action.type === 'end') feedback(advanceDay(state));
+  else if (action.type === 'end') feedback(state.phase === 'final-harvest' ? finishSeason(state) : advanceDay(state));
   else if (action.type === 'continue') feedback(continueDay(state));
   else if (action.type === 'restart') { restart(); audio.play('plant'); }
   else if (action.type === 'sound') {
@@ -155,7 +155,7 @@ window.addEventListener('keydown', (event) => {
   if (/^Digit[1-7]$/.test(key)) selectTool(Number(key.slice(-1)) - 1);
   else if (key === 'KeyR') feedback(refill(state), 1040, 667);
   else if (key === 'KeyM') feedback(sell(state), 1280, 510);
-  else if (key === 'Space') feedback(advanceDay(state));
+  else if (key === 'Space') feedback(state.phase === 'final-harvest' ? finishSeason(state) : advanceDay(state));
 });
 
 function frame(time) {

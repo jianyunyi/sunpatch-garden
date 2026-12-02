@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { CROPS, cropStage } from '../game/src/crops.js';
 import { createState, mulberry32 } from '../game/src/state.js';
-import { plant, water, refill, harvest, buy, sell, advanceDay, continueDay, harvestValue, score } from '../game/src/garden.js';
+import { plant, water, refill, harvest, buy, sell, advanceDay, continueDay, finishSeason, harvestValue, score } from '../game/src/garden.js';
 import { applyScene } from '../game/src/scenes.js';
 
 function sunnyGarden() {
@@ -118,6 +118,9 @@ test('day 28 ends the season with coins plus basket value', () => {
   state.harvest.pepper = 2;
   advanceDay(state);
   assert.equal(state.day, 28);
+  assert.equal(state.phase, 'final-harvest');
+  assert.equal(state.overlay, null);
+  assert.equal(finishSeason(state).ok, true);
   assert.equal(state.overlay.type, 'season');
   assert.equal(state.overlay.score, 74);
   assert.equal(continueDay(state).ok, false);
@@ -158,7 +161,7 @@ test('crop stage silhouettes follow growth and ignore elapsed wall time', () => 
   assert.equal(cropStage({ crop: null, growth: 0, moisture: 0 }), 0);
 });
 
-test('final night growth resolves before the season score is locked', () => {
+test('final-night crops remain harvestable and sellable before score lock', () => {
   const state = sunnyGarden();
   state.day = 28;
   state.coins = 71;
@@ -168,16 +171,29 @@ test('final night growth resolves before the season score is locked', () => {
   assert.equal(result.ok, true);
   assert.equal(state.beds[0].growth, 8);
   assert.equal(state.beds[0].moisture, 1);
-  assert.equal(state.overlay.ready, 1);
-  assert.equal(state.overlay.score, 99);
-  assert.equal(state.overlay.harvestValue, 28);
+  assert.equal(state.phase, 'final-harvest');
+  assert.equal(state.overlay, null);
+  assert.equal(harvestValue(state), 28);
   assert.equal(state.day, 28);
-  const before = JSON.stringify(state);
-  assert.equal(harvest(state, 0).ok, false);
+  assert.equal(state.harvest.cob, 2);
+  assert.equal(harvest(state, 0).ok, true);
+  assert.equal(harvestValue(state), 76);
+  assert.equal(score(state), 147);
   assert.equal(water(state, 0).ok, false);
   assert.equal(refill(state).ok, false);
-  assert.equal(sell(state).ok, false);
+  assert.equal(plant(state, 1, 'pea').ok, false);
+  assert.equal(buy(state, 'pea').ok, false);
   assert.equal(advanceDay(state).ok, false);
+  assert.equal(sell(state).ok, true);
+  assert.equal(state.coins, 147);
+  assert.equal(harvestValue(state), 0);
+  assert.equal(finishSeason(state).ok, true);
+  assert.equal(state.phase, 'complete');
+  assert.equal(state.overlay.type, 'season');
+  assert.equal(state.overlay.score, 147);
+  assert.equal(state.overlay.harvestValue, 0);
+  const before = JSON.stringify(state);
+  assert.equal(sell(state).ok, false);
   assert.equal(JSON.stringify(state), before);
 });
 
