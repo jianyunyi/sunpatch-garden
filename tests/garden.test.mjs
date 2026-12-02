@@ -140,6 +140,44 @@ test('all crops mature after their exact number of watered growth days', () => {
   }
 });
 
+test('each crop exposes mound, sprout, growing, and mature silhouettes', () => {
+  const now = performance.now();
+  for (const crop of CROPS) {
+    const bed = { crop: crop.id, growth: 0, moisture: 3, plantedAt: now };
+    assert.equal(cropStage(bed), 0, `${crop.name} begins as a mound`);
+    bed.plantedAt = now - 2000;
+    assert.equal(cropStage(bed), 1, `${crop.name} opens as a sprout`);
+    bed.growth = Math.ceil(crop.days * 0.5);
+    assert.equal(cropStage(bed), 2, `${crop.name} has a growing stage`);
+    bed.growth = crop.days;
+    assert.equal(cropStage(bed), 3, `${crop.name} is visibly ripe`);
+  }
+  assert.equal(cropStage({ crop: null, growth: 0, moisture: 0 }), 0);
+});
+
+test('final night completes growth but scores only coins and harvested inventory', () => {
+  const state = sunnyGarden();
+  state.day = 28;
+  state.coins = 71;
+  state.harvest.cob = 2;
+  state.beds[0] = { crop: 'root', growth: 7, moisture: 2 };
+  const result = advanceDay(state);
+  assert.equal(result.ok, true);
+  assert.equal(state.beds[0].growth, 8);
+  assert.equal(state.beds[0].moisture, 1);
+  assert.equal(state.overlay.ready, 1);
+  assert.equal(state.overlay.score, 99);
+  assert.equal(state.overlay.harvestValue, 28);
+  assert.equal(state.day, 28);
+  const before = JSON.stringify(state);
+  assert.equal(harvest(state, 0).ok, false);
+  assert.equal(water(state, 0).ok, false);
+  assert.equal(refill(state).ok, false);
+  assert.equal(sell(state).ok, false);
+  assert.equal(advanceDay(state).ok, false);
+  assert.equal(JSON.stringify(state), before);
+});
+
 test('demo scenes use live, deterministic garden state and can keep playing', () => {
   for (const [shot, day] of [['cover', 9], ['mid', 16], ['late', 24]]) {
     const state = applyScene(createState(7), shot);
