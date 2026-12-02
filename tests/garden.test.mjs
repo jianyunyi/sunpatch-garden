@@ -140,14 +140,17 @@ test('all crops mature after their exact number of watered growth days', () => {
   }
 });
 
-test('each crop exposes mound, sprout, growing, and mature silhouettes', () => {
-  const now = performance.now();
+test('crop silhouettes follow growth and stay stable while a seed rests', () => {
   for (const crop of CROPS) {
-    const bed = { crop: crop.id, growth: 0, moisture: 3, plantedAt: now };
+    const bed = { crop: crop.id, growth: 0, moisture: 3, plantedAt: 0 };
     assert.equal(cropStage(bed), 0, `${crop.name} begins as a mound`);
-    bed.plantedAt = now - 2000;
-    assert.equal(cropStage(bed), 1, `${crop.name} opens as a sprout`);
-    bed.growth = Math.ceil(crop.days * 0.5);
+    bed.plantedAt = -1000000;
+    assert.equal(cropStage(bed), 0, `${crop.name} stays a mound regardless of elapsed time`);
+    if (crop.days > 2) {
+      bed.growth = 1;
+      assert.equal(cropStage(bed), 1, `${crop.name} has a stable sprout stage`);
+    }
+    bed.growth = crop.days - 1;
     assert.equal(cropStage(bed), 2, `${crop.name} has a growing stage`);
     bed.growth = crop.days;
     assert.equal(cropStage(bed), 3, `${crop.name} is visibly ripe`);

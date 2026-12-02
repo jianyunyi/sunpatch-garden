@@ -16,11 +16,6 @@ export function cropStage(bed) {
   const crop = cropById(bed?.crop);
   if (!crop) return 0;
   if (bed.growth >= crop.days) return 3;
-  // A newly tucked seed opens into a sprout during the day, giving even the
-  // quick two-day pea all four visible stages without changing growth rules.
-  if (bed.growth === 0) {
-    const now = globalThis.performance?.now?.() ?? Date.now();
-    return now - (bed.plantedAt ?? now) < 1800 ? 0 : 1;
-  }
-  return bed.growth / crop.days < 0.45 ? 1 : 2;
+  if (bed.growth <= 0) return 0;
+  return bed.growth / crop.days < 0.4 ? 1 : 2;
 }

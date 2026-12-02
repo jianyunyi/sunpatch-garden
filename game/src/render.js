@@ -4,6 +4,7 @@ export const WIDTH = 1440;
 export const HEIGHT = 900;
 export const COLORS = { paper: '#f8f5e9', ink: '#283e30', green: '#476a43', muted: '#77866c', gold: '#ecc878' };
 export const WORLD = { x: 288, y: 156, w: 832, h: 576, gridX: 341, gridY: 300, bedW: 102, bedH: 72, stepX: 118, stepY: 87, pump: { x: 1025, y: 626, w: 82, h: 94 } };
+const MOISTURE_COLORS = ['#d2b27e', '#a8875e', '#766044', '#493d32'];
 
 export function roundRect(ctx, x, y, w, h, r, fill, stroke) {
   ctx.beginPath();
@@ -90,8 +91,14 @@ export function drawCrop(ctx, cropId, stage, x, y, size, time = 0) {
     ctx.strokeStyle = '#77975b'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.arc(11, -55, 6, -.6, 4.5); ctx.stroke();
     for (const [px, py, angle] of [[-15, -28, -.25], [10, -39, .25], [7, -15, -.15]]) {
       ctx.save(); ctx.translate(px, py); ctx.rotate(angle);
-      roundRect(ctx, -7, -13, 14, 31, 8, ripe ? c.color : '#8bb767', '#709751');
-      for (let j = 0; j < 3; j++) ellipse(ctx, -1, -6 + j * 8, 4, 4, ripe ? '#d8e998' : '#a4c57b');
+      if (ripe) {
+        roundRect(ctx, -8, -14, 16, 34, 8, c.color, '#709751');
+        for (let j = 0; j < 3; j++) ellipse(ctx, -1, -6 + j * 8, 4, 4, '#e1f2a5');
+      } else {
+        ctx.beginPath(); ctx.moveTo(0, -12); ctx.quadraticCurveTo(8, -2, 1, 13); ctx.quadraticCurveTo(-8, 5, 0, -12);
+        ctx.fillStyle = '#83a85e'; ctx.fill();
+        line(ctx, [[0, -9], [1, 8]], '#c7d89a', 1.5);
+      }
       ctx.restore();
     }
   } else if (cropId === 'cob') {
@@ -237,7 +244,7 @@ function gardenBackdrop(ctx, state, time) {
 }
 
 function drawBed(ctx, bed, index, state, time, hovered) {
-  const b = bedRect(index), soil = ['#bda27b', '#a38965', '#8c7456', '#735e49'][bed.moisture];
+  const b = bedRect(index), soil = MOISTURE_COLORS[bed.moisture];
   ellipse(ctx, b.x + b.w / 2, b.y + b.h + 3, b.w / 2 + 3, 8, '#8e805023');
   roundRect(ctx, b.x - 3, b.y + 1, b.w + 6, b.h + 5, 13, '#9c8058');
   roundRect(ctx, b.x, b.y, b.w, b.h, 11, soil, '#886d4f');
