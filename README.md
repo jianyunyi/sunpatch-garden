@@ -28,15 +28,15 @@ Open **http://localhost:8080**. The game is static HTML and ES modules, so any s
 
 The toolbar also works entirely with the mouse. Each pouch shows your seed count and the price to buy one. You begin with 30 coins, four Puddle Pea seeds, and two Sun Cob seeds.
 
-| Crop | Seed price | Harvest value | Growth days |
-| --- | ---: | ---: | ---: |
-| Puddle Pea | 2 | 5 | 2 |
-| Sun Cob | 5 | 14 | 4 |
-| Ember Pepper | 7 | 22 | 5 |
-| Moon Melon | 9 | 30 | 6 |
-| Star Root | 14 | 48 | 8 |
+| Crop | Seed price | Harvest value | Growth days | Preferred moisture |
+| --- | ---: | ---: | ---: | ---: |
+| Puddle Pea | 2 | 5 | 2 | 1 |
+| Sun Cob | 5 | 14 | 4 | 2 |
+| Ember Pepper | 7 | 22 | 5 | 2 |
+| Moon Melon | 9 | 30 | 6 | 3 |
+| Star Root | 14 | 48 | 8 | 1 |
 
-Every crop passes through a mound, sprout, growing plant, and mature plant. Growth needs at least one moisture at the start of the day. Soil keeps its moisture between days, loses one overnight, and loses two on heatwave days. Rain adds two to every bed. Darker soil means more water. Mature crops stay ready until you harvest them.
+Every crop passes through a mound, sprout, growing plant, and mature plant. Preferred moisture is a care cue shown for each crop; every crop grows with at least one moisture at the start of the day. Soil keeps its moisture between days, loses one overnight, and loses two on heatwave days. Rain adds two to every bed. Darker soil means more water. Mature crops stay ready until you harvest them.
 
 The calendar always shows the season's twenty-eight days. After the last day, your score is your coins plus the value of everything still in the harvest basket. **Play Again** starts fresh with the same seed and weather sequence.
 
@@ -62,3 +62,13 @@ MAKEFUN_OUTPUT_DIR=out node main.ts
 The default output directory is `/output`. Screenshots belong in `screenshots/` as actual PNG or JPEG game renders, up to four images of at most 262,144 bytes each, with the cover first in filename order. An empty screenshot directory is deliberately refused by the dossier library; the program prints that refusal and exits with status 1 rather than fabricating an image.
 
 All game and packaging code is original to this entry. `vendor/makefun-game.ts` is the supplied, unmodified submission library. Licensed under the [MIT license](./LICENSE).
+
+## Checks
+
+```sh
+for file in game/src/*.js; do node --input-type=module --check < "$file" || exit 1; done
+node --test tests/garden.test.mjs
+CHROMIUM_PATH=/path/to/chromium node --test tests/browser.test.mjs
+```
+
+The rule tests need only Node. The optional browser integration test uses Chromium's DevTools protocol directly, without a test framework dependency, and covers mouse and keyboard play, the demo scenes, a full season, and replay. Its temporary files stay in the ignored `.tmp/` directory.

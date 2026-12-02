@@ -58,11 +58,27 @@ export function drawCrop(ctx, cropId, stage, x, y, size, time = 0) {
     ctx.restore(); return;
   }
   if (stage === 1) {
-    const index = CROPS.indexOf(c);
-    line(ctx, [[0, 0], [index % 2 ? 2 : -1, -24]], c.leafColor, 3);
-    leaf(ctx, 0, -9, 9, 17 + index, -.9, c.leafColor);
-    leaf(ctx, 0, -17, 8, 17 + index, .9, c.color);
-    if (index === 2 || index === 4) leaf(ctx, 1, -24, 4, 13, .1, c.color);
+    if (cropId === 'pea') {
+      line(ctx, [[0, 0], [0, -23]], c.leafColor, 3);
+      leaf(ctx, 0, -11, 11, 17, -.95, c.leafColor);
+      leaf(ctx, 0, -17, 10, 17, .95, c.color);
+      ctx.beginPath(); ctx.arc(4, -28, 4, -.6, 4.1); ctx.strokeStyle = c.leafColor; ctx.lineWidth = 1.3; ctx.stroke();
+    } else if (cropId === 'cob') {
+      line(ctx, [[0, 0], [0, -28]], c.leafColor, 3);
+      leaf(ctx, 0, -5, 5, 29, -.4, c.leafColor);
+      leaf(ctx, 0, -12, 4, 30, .35, c.color);
+    } else if (cropId === 'pepper') {
+      line(ctx, [[0, 0], [-1, -22]], c.leafColor, 3);
+      leaf(ctx, 0, -10, 7, 23, -.9, c.leafColor);
+      leaf(ctx, 0, -15, 6, 21, .85, c.leafColor);
+      leaf(ctx, -1, -20, 5, 17, .05, c.color);
+    } else if (cropId === 'melon') {
+      line(ctx, [[-13, 0], [0, -7], [17, -4]], c.leafColor, 2.5);
+      leaf(ctx, -7, -3, 12, 17, -.7, c.leafColor);
+      leaf(ctx, 10, -4, 12, 17, .7, c.color);
+    } else {
+      for (const angle of [-.95, -.45, 0, .45, .95]) leaf(ctx, 0, -1, 4, 23 + Math.cos(angle) * 9, angle, angle === 0 ? c.color : c.leafColor);
+    }
     ellipse(ctx, 0, 2, 11, 3, '#473f3024');
     ctx.restore(); return;
   }
