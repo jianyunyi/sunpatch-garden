@@ -182,12 +182,12 @@ test('final night growth resolves before the season score is locked', () => {
 });
 
 test('named screenshot scenes create deterministic gardens that remain playable', () => {
-  for (const [shot, day] of [['cover', 9], ['mid', 16], ['late', 24]]) {
+  for (const [shot, day] of [['cover', 9], ['watering', 9], ['weather', 10], ['market', 12]]) {
     const state = applyScene(createState(7), shot);
     const copy = applyScene(createState(7), shot);
     assert.equal(state.day, day);
     assert.equal(state.overlay, null);
-    assert.equal(state.selectedTool, 0);
+    assert.equal(state.selectedTool, shot === 'market' ? 6 : 0);
     assert.equal(state.beds.filter((bed) => bed.crop).length, 24);
     assert.equal(new Set(state.beds.map((bed) => bed.crop)).size, 5);
     assert.deepEqual(state.beds.map(({ plantedAt, ...bed }) => bed), copy.beds.map(({ plantedAt, ...bed }) => bed));
@@ -195,4 +195,12 @@ test('named screenshot scenes create deterministic gardens that remain playable'
     assert.equal(continueDay(state).ok, true);
     assert.equal(state.day, day + 1);
   }
+  const cover = applyScene(createState(7), 'cover');
+  const stages = cover.beds.map(cropStage);
+  for (const stage of [0, 1, 2, 3]) assert.ok(stages.filter(value => value === stage).length >= 4, `cover includes at least four beds at stage ${stage}`);
+  const rain = applyScene(createState(7), 'weather');
+  assert.equal(rain.weather, 'Rain');
+  assert.ok(rain.beds.every(bed => bed.moisture === 3));
+  const market = applyScene(createState(7), 'market');
+  assert.ok(Object.values(market.harvest).every(amount => amount > 0));
 });

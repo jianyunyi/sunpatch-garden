@@ -54,7 +54,7 @@ function card(ctx, x, y, w, h, fill = C.white) {
 
 function button(ctx, rect, text, hover, dark = true, disabled = false) {
   roundRect(ctx, rect.x, rect.y + 3, rect.w, rect.h, 12, dark ? '#263f3020' : '#74603715');
-  roundRect(ctx, rect.x, rect.y, rect.w, rect.h, 12, disabled ? '#e9e9db' : dark ? (hover ? '#385936' : C.green) : (hover ? '#f2d58e' : C.gold));
+  roundRect(ctx, rect.x, rect.y, rect.w, rect.h, 12, disabled ? '#e9e9db' : dark ? (hover ? '#385936' : C.green) : (hover ? '#f2d58e' : C.gold), hover && !disabled ? '#8d6a2a' : undefined);
   label(ctx, text, rect.x + rect.w / 2, rect.y + rect.h / 2 + 5, 14, disabled ? '#939986' : dark ? '#fffdf2' : C.ink, 'sans-serif', '700', 'center');
 }
 

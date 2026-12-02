@@ -42,12 +42,12 @@ function point(event) {
 function burst(type, x, y, index = -1) {
   const born = performance.now();
   state.effects.push({ type, index, born, life: 450 });
-  const count = type === 'splash' ? 13 : 10;
+  const count = type === 'splash' ? 22 : 14;
   for (let i = 0; i < count; i++) {
     // Local effects never consume the weather RNG.
     const a = i / count * Math.PI * 2;
-    const reach = 15 + (i * 13 % 24);
-    state.particles.push({ type, x, y, born, life: 500 + i * 23, vx: Math.cos(a) * reach, vy: -20 + Math.sin(a) * reach, size: type === 'splash' ? 2.1 + i % 3 : 2 + i % 3, color: type === 'splash' ? ['#a6cad0', '#d5e8dd', '#79aab2'][i % 3] : ['#e5c46f', '#e9d9ac', '#a5bb76'][i % 3] });
+    const reach = type === 'splash' ? 35 + (i * 23 % 58) : 25 + (i * 17 % 43);
+    state.particles.push({ type, x, y, born, life: type === 'splash' ? 1300 + i * 45 : 950 + i * 35, vx: Math.cos(a) * reach, vy: -20 + Math.sin(a) * reach, size: type === 'splash' ? 6 + i % 4 : 5 + i % 4, color: type === 'splash' ? ['#78aeb8', '#d5e8dd', '#5795a1'][i % 3] : ['#d4a735', '#e9d9ac', '#8aa64f'][i % 3] });
   }
 }
 
@@ -184,4 +184,6 @@ function frame(time) {
 Object.defineProperty(window, 'sunpatch', { value: Object.freeze({ version: '1.0.0', getState: () => structuredClone(state) }), writable: false });
 window.addEventListener('resize', resize);
 resize();
+// The market scene opens during the same coin-side flourish used by a sale.
+if (state.scene === 'market') burst('sparkle', 1280, 510);
 requestAnimationFrame(frame);

@@ -3,10 +3,14 @@ import { CROPS } from './crops.js';
 import { mulberry32 } from './state.js';
 
 const SCENE_SEED_SALT = 1013;
+const STAGE_ZONES = Object.freeze([
+  ...Array(6).fill(0), ...Array(6).fill(1), ...Array(6).fill(2), ...Array(6).fill(3),
+]);
 const SCENES = Object.freeze({
-  cover: { day: 9, coins: 86, water: 4, basket: [3, 1, 1, 0, 0], stages: [3, 1, 2, 3, 0, 2, 2, 3, 1, 2, 3, 1, 1, 2, 3, 2, 1, 3, 2, 0, 2, 1, 3, 2] },
-  mid: { day: 16, coins: 143, water: 3, basket: [4, 2, 2, 1, 1], stages: [2, 2, 1, 3, 2, 2, 2, 1, 2, 2, 3, 2, 1, 2, 2, 2, 1, 2, 2, 3, 2, 1, 2, 2] },
-  late: { day: 24, coins: 287, water: 5, basket: [9, 5, 4, 3, 2], stages: [3, 3, 2, 3, 3, 3, 2, 3, 3, 2, 3, 3, 3, 2, 3, 3, 3, 2, 3, 3, 2, 3, 3, 3] },
+  cover: { day: 9, coins: 86, water: 4, basket: [3, 1, 1, 1, 1], stages: STAGE_ZONES, dryBed: 0 },
+  watering: { day: 9, coins: 86, water: 4, basket: [3, 1, 1, 1, 1], stages: STAGE_ZONES, dryBed: 5, wateringBed: 5 },
+  weather: { day: 10, weather: 'Rain', coins: 101, water: 3, basket: [4, 2, 2, 1, 1], stages: [2, 2, 1, 3, 1, 2, 0, 1, 2, 3, 1, 2, 1, 2, 3, 1, 2, 2, 3, 1, 2, 1, 2, 3], wetAll: true },
+  market: { day: 12, coins: 176, water: 5, basket: [7, 4, 3, 2, 2], stages: [3, 2, 2, 3, 2, 3, 2, 3, 2, 2, 3, 2, 3, 2, 2, 3, 2, 3, 2, 2, 3, 2, 3, 2], selectedTool: 6 },
 });
 
 // Populate a fresh game state with one named screenshot scene.
@@ -18,8 +22,9 @@ export function applyScene(state, shot) {
   state.day = scene.day;
   state.coins = scene.coins;
   state.water = scene.water;
-  state.weather = state.weatherSequence[state.day - 1];
-  state.selectedTool = 0;
+  if (scene.weather) state.weatherSequence[state.day - 1] = scene.weather;
+  state.weather = scene.weather ?? state.weatherSequence[state.day - 1];
+  state.selectedTool = scene.selectedTool ?? 0;
   state.overlay = null;
   state.scene = shot;
   state.beds = state.beds.map((bed, index) => {
@@ -32,7 +37,7 @@ export function applyScene(state, shot) {
     return {
       crop: crop.id,
       growth,
-      moisture: shot === 'late' ? 2 + (index % 3 === 0 ? 1 : 0) : 1 + Math.floor(random() * 3),
+      moisture: scene.wetAll ? 3 : index === scene.dryBed ? 0 : 1 + Math.floor(random() * 3),
       plantedAt: stage === 0 ? now : -1000000,
     };
   });
@@ -42,13 +47,21 @@ export function applyScene(state, shot) {
     state.seeds[crop.id] = [5, 3, 3, 2, 2][index];
   }
   state.stats = {
-    planted: shot === 'cover' ? 34 : shot === 'mid' ? 57 : 89,
-    harvested: shot === 'cover' ? 10 : shot === 'mid' ? 33 : 65,
+    planted: shot === 'cover' || shot === 'watering' ? 34 : shot === 'weather' ? 57 : 89,
+    harvested: shot === 'cover' || shot === 'watering' ? 10 : shot === 'weather' ? 33 : 65,
     watered: scene.day * 7,
-    sold: shot === 'cover' ? 5 : shot === 'mid' ? 23 : 42,
+    sold: shot === 'cover' || shot === 'watering' ? 5 : shot === 'weather' ? 23 : 42,
   };
-  state.pointer = { x: shot === 'mid' ? 695 : 793, y: shot === 'mid' ? 420 : 475, inside: true };
-  state.message = shot === 'late' ? 'A season of small things, grown into something lovely.' : shot === 'mid' ? 'An afternoon in the garden. Everything at its own pace.' : 'A little water. A little wonder. Something good is growing.';
+  const waterBed = scene.wateringBed;
+  state.pointer = waterBed === undefined
+    ? shot === 'market' ? { x: 1280, y: 540, inside: true } : { x: 720, y: 780, inside: false }
+    : { x: 341 + (waterBed % 6) * 118 + 51, y: 300 + Math.floor(waterBed / 6) * 87 + 36, inside: true };
+  const basketValue = CROPS.reduce((sum, crop) => sum + scene.basket[CROPS.indexOf(crop)] * crop.sellPrice, 0);
+  state.message = shot === 'market'
+    ? `Market stall open · your basket is worth ${basketValue} coins.`
+    : shot === 'weather' ? 'Rain is soaking every bed. The soil is ready to grow.'
+      : shot === 'watering' ? 'A dry edge bed is ready for its drink.'
+        : 'A little water. A little wonder. Something good is growing.';
   state.messageUntil = 6500;
   state.particles = [];
   state.effects = [];
