@@ -4,10 +4,10 @@ import { mulberry32 } from './state.js';
 
 const SCENE_SEED_SALT = 1013;
 const ABUNDANT_PATCH_STAGES = Object.freeze([
-  3, 2, 3, 3, 3, 0,
-  2, 3, 2, 3, 3, 2,
-  3, 3, 1, 2, 3, 3,
-  3, 2, 3, 2, 0, 3,
+  0, 1, 2, 3, 3, 3,
+  2, 2, 3, 3, 3, 2,
+  3, 2, 3, 3, 2, 3,
+  3, 3, 3, 2, 0, 3,
 ]);
 const SCENES = Object.freeze({
   cover: { day: 9, coins: 124, water: 4, basket: [4, 2, 2, 1, 1], stages: ABUNDANT_PATCH_STAGES, dryBed: 5 },
