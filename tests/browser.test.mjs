@@ -263,7 +263,7 @@ test('Sunpatch Garden works in a real browser with mouse and keyboard', { timeou
       assert.equal(state.weather, state.weatherSequence[1]);
     });
 
-    await t.test('four capture scenes show the garden, watering, rain, and market', async () => {
+    await t.test('four capture scenes show the cover, market, watering, and weather', async () => {
       await cdp.send('Emulation.setDeviceMetricsOverride', { width: 1280, height: 800, deviceScaleFactor: 1, mobile: false });
       // Only capture documents receive a controlled clock. Native browser RAF,
       // real modules, canvas drawing, and mouse events still do all the work.
@@ -311,17 +311,17 @@ test('Sunpatch Garden works in a real browser with mouse and keyboard', { timeou
             assert.equal(watered.beds[bedIndex].moisture, 3);
             assert.ok(watered.particles.length > 0);
             assert.ok(Math.abs(watered.pointer.x - (341 + (bedIndex % 6) * 118 + 51)) < 1);
-            await cdp.capture(scene, captureSubmissionShots ? { filename: '2-watering.jpg', format: 'jpeg' } : {});
+            await cdp.capture(scene, captureSubmissionShots ? { filename: '3-watering.jpg', format: 'jpeg' } : {});
           } else if (scene === 'weather') {
             assert.equal(state.weather, 'Rain');
             assert.ok(state.beds.every(bed => bed.moisture === 3));
-            await cdp.capture(scene, captureSubmissionShots ? { filename: '3-weather.jpg', format: 'jpeg' } : {});
+            await cdp.capture(scene, captureSubmissionShots ? { filename: '4-weather.jpg', format: 'jpeg' } : {});
           } else {
             assert.ok(Object.values(state.harvest).every(amount => amount > 0));
             assert.ok(state.particles.length > 0, 'market scene opens with the sale sparkle effect');
             assert.equal(state.pointer.x, 1280);
             assert.equal(state.pointer.y, 540);
-            await cdp.capture(scene, captureSubmissionShots ? { filename: '4-market.jpg', format: 'jpeg' } : {});
+            await cdp.capture(scene, captureSubmissionShots ? { filename: '2-market.jpg', format: 'jpeg' } : {});
           }
         }
       } finally {
